@@ -64,7 +64,9 @@ cargo run -- media ingest                       # register files already in the 
 
 Two full art-direction samples were rejected by the owner as generic ("vu et revu", "AI slop"). The site must be an **experience**: something the visitor does and remembers, grounded in the owner's own world — not a hero / work / timeline / contact page with an effect behind it.
 
-Before building any UI, read Anthropic's `frontend-design` skill (`anthropics/claude-plugins-official`, `plugins/frontend-design/skills/frontend-design/SKILL.md`) and follow its two passes: write the design plan (palette, type, layout, principles), check every choice against the defaults below, revise, then build and critique from screenshots. Prototype the core interaction and show it before building pages around it.
+Design skills are installed in `.claude/skills/` by `.claude/skills/install-third-party.sh` (pinned commits, not vendored): **hallmark** (the floor, the gates and the "Spent" list in `references/direction.md` — this site is a *custom* run), **impeccable** (this site is in its *Experience* mode: the visitor is inside the work, the artifact leads, the interface recedes), **kill-ai-slop** (catalogue of tells and fixes) and **stop-slop** (prose). Anthropic's `frontend-design` skill says the same in one page. Use them: load the relevant one before any UI work, write the plan, check it against the lists, then build and critique from screenshots. Their bundled programs (hallmark's Node scripts, impeccable's launcher, which downloads a binary) are not to be run without the owner's say-so.
+
+Prototype the core interaction and show it before building pages around it.
 
 These are defaults, not choices. None of them goes in without a reason specific to this site:
 
@@ -75,6 +77,9 @@ These are defaults, not choices. None of them goes in without a reason specific 
 - Fade-and-slide-up on each section, a hover transition on every card, split-letter headline reveals.
 - Pills for tags, HUD corner brackets, scanlines, glitch effects, fake coordinates or scores.
 - A canvas effect (particles, fluid) used as wallpaper behind ordinary content.
+- A subject painted on instead of known: paper grain as a surface, a stamp or seal, drawn ornaments.
+- Rows of identical marks standing for a count (one tick per day), scroll cues, decorative labels.
+- The faces every generated page uses (Inter, Geist, Space Grotesk, Manrope…) picked without a reason.
 - Invented copy. Headings, numbers and labels come from the real content, or the owner writes them.
 
 ## Working agreements

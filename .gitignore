@@ -21,6 +21,12 @@ npm-debug.log*
 # local agent runtime state (project skills are shared)
 .claude/*
 !.claude/skills/
+# third-party skills are installed by .claude/skills/install-third-party.sh, not vendored
+.claude/skills/.cache/
+.claude/skills/hallmark/
+.claude/skills/impeccable/
+.claude/skills/stop-slop/
+.claude/skills/kill-ai-slop/
 
 # visual checks
 test-results/
