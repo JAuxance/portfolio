@@ -1,0 +1,31 @@
+[package]
+name = "portfolio-api"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ammonia = "4.2.5"
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+axum = "0.8.9"
+bcrypt = "0.19.3"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+hex = "0.4.3"
+hmac = "0.13.0"
+rand = "0.10.4"
+regex = "1.13.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha1 = "0.11.0"
+sha2 = "0.11.2"
+subtle = "2.6.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+tower-http = { version = "0.7.1", features = ["trace"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+unicode-normalization = "0.1.26"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }

@@ -1,0 +1,131 @@
+//! One error type for every handler, rendered as `application/problem+json`
+//! (RFC 9457) with a stable machine-readable `code`.
+
+use axum::{
+    Json,
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use serde::Serialize;
+
+/// A single invalid field in a request body.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FieldError {
+    /// JSON pointer-ish path of the field, e.g. `tagline.fr`.
+    pub path: String,
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl FieldError {
+    pub fn new(path: impl Into<String>, code: &'static str, message: impl Into<String>) -> Self {
+        Self { path: path.into(), code, message: message.into() }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ApiError {
+    #[error("not found")]
+    NotFound,
+    #[error("authentication required")]
+    Unauthorized,
+    /// Login failed for a reason the client must act on (`totp_required`, `totp_invalid`, …).
+    #[error("authentication failed: {0}")]
+    AuthFailed(&'static str),
+    #[error("forbidden: {0}")]
+    Forbidden(&'static str),
+    #[error("conflict: {0}")]
+    Conflict(&'static str),
+    #[error("validation failed")]
+    Validation(Vec<FieldError>),
+    #[error("too many requests")]
+    RateLimited,
+    #[error(transparent)]
+    Internal(#[from] anyhow::Error),
+}
+
+#[derive(Serialize)]
+struct Problem<'a> {
+    title: &'a str,
+    status: u16,
+    code: &'a str,
+    #[serde(skip_serializing_if = "<[FieldError]>::is_empty")]
+    errors: &'a [FieldError],
+}
+
+impl ApiError {
+    fn parts(&self) -> (StatusCode, &'static str, &'static str) {
+        match self {
+            ApiError::NotFound => (StatusCode::NOT_FOUND, "Not found", "not_found"),
+            ApiError::Unauthorized => (StatusCode::UNAUTHORIZED, "Authentication required", "unauthorized"),
+            ApiError::AuthFailed(code) => (StatusCode::UNAUTHORIZED, "Authentication failed", code),
+            ApiError::Forbidden(code) => (StatusCode::FORBIDDEN, "Forbidden", code),
+            ApiError::Conflict(code) => (StatusCode::CONFLICT, "Conflict", code),
+            ApiError::Validation(_) => (StatusCode::UNPROCESSABLE_ENTITY, "Validation failed", "validation_failed"),
+            ApiError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "Too many requests", "rate_limited"),
+            ApiError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Internal error", "internal"),
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let (status, title, code) = self.parts();
+        // The cause of a 500 goes to the logs, never to the client.
+        if let ApiError::Internal(error) = &self {
+            tracing::error!(error = ?error, "internal error");
+        }
+        let errors: &[FieldError] = match &self {
+            ApiError::Validation(errors) => errors,
+            _ => &[],
+        };
+        let body = Json(Problem { title, status: status.as_u16(), code, errors });
+        (status, [(header::CONTENT_TYPE, "application/problem+json")], body).into_response()
+    }
+}
+
+pub type ApiResult<T> = Result<T, ApiError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use http_body_util::BodyExt;
+
+    async fn render(error: ApiError) -> (StatusCode, String, serde_json::Value) {
+        let response = error.into_response();
+        let status = response.status();
+        let content_type = response.headers()[header::CONTENT_TYPE].to_str().unwrap().to_owned();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, content_type, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn renders_problem_json() {
+        let (status, content_type, body) = render(ApiError::AuthFailed("totp_required")).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(content_type, "application/problem+json");
+        assert_eq!(
+            body,
+            serde_json::json!({ "title": "Authentication failed", "status": 401, "code": "totp_required" })
+        );
+    }
+
+    #[tokio::test]
+    async fn validation_errors_list_each_field() {
+        let error = ApiError::Validation(vec![FieldError::new("slug", "taken", "This slug is already used")]);
+        let (status, _, body) = render(error).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["code"], "validation_failed");
+        assert_eq!(
+            body["errors"][0],
+            serde_json::json!({ "path": "slug", "code": "taken", "message": "This slug is already used" })
+        );
+    }
+
+    #[tokio::test]
+    async fn internal_errors_do_not_leak_their_cause() {
+        let (status, _, body) = render(ApiError::Internal(anyhow::anyhow!("password=hunter2 rejected by db"))).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body, serde_json::json!({ "title": "Internal error", "status": 500, "code": "internal" }));
+    }
+}

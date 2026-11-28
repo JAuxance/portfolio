@@ -7,7 +7,7 @@ A-to-Z rewrite of the portfolio, on branch `v2`. The v1 app (Next 15 + Prisma, a
 | Path | What |
 |---|---|
 | `web/` | v2 front end — Next.js 16 (App Router), React 19, Tailwind 4, own pnpm root |
-| `api/` | v2 back end — Rust (Axum + SQLx + PostgreSQL), schema `app` _(not started)_ |
+| `api/` | v2 back end — Rust (Axum; SQLx + PostgreSQL schema `app` still to come). Pure modules so far: TOTP, passwords, tokens, HTML sanitiser, word counts, upload sniffing |
 | `studio/` | Offline media — ffmpeg, Remotion, Manim _(not started)_ |
 | `infra/` | Compose files and deploy scripts for v2 _(not started)_ |
 | repo root | v1 app, read-only reference for content and behaviour |
@@ -22,6 +22,16 @@ node scripts/shot.mjs "http://localhost:3200/lab/encre?tier=high" /tmp/shots "wa
 ```
 
 `scripts/shot.mjs` drives headless Chromium (wait / draw / move / click / scroll / shot / fps) and prints console errors. Headless Chromium renders WebGL in software at ~10 fps, so pass `?tier=high` to bypass the hardware-GPU check, wait several seconds for simulations to settle, and do not judge timing or ink quantity from it — only layout and look.
+
+## Commands (`api/`)
+
+```bash
+cargo test                                   # unit tests (no database needed yet)
+cargo fmt --check && cargo clippy --all-targets -- -D warnings
+cargo run -- serve --bind 127.0.0.1:8787     # GET /healthz
+```
+
+Behaviour ported from v1 must stay identical: when changing `api/src/text.rs`, `html.rs`, `auth/totp.rs` or `media/sniff.rs`, compare against the v1 source named in each module header (word counts were checked against `src/lib/book-html.ts` run with `tsx`).
 
 ## Front-end rules
 
