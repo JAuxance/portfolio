@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.setting (key, value) VALUES ($1, 'true')\n         ON CONFLICT (key) DO UPDATE SET value = 'true', updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6794128d9c1075a45db14bf35c9469bc4107f57ffcf35fd29c57ab0348ddac70"
+}

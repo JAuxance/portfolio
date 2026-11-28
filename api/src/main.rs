@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use portfolio_api::{
     auth::password,
     config::{Config, DatabaseArgs},
-    db, http,
+    db, http, legacy_import,
     state::{AppState, Settings},
 };
 use std::{io::Read, net::SocketAddr, time::Duration};
@@ -28,6 +28,28 @@ enum Command {
         #[command(subcommand)]
         command: AdminCommand,
     },
+    /// Bring v1's content over.
+    Legacy {
+        #[command(subcommand)]
+        command: LegacyCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum LegacyCommand {
+    /// Replace v2's content with v1's (the Prisma tables in `public`).
+    Import {
+        /// Connection string of a role that can read v1's tables.
+        #[arg(long, env = "LEGACY_DATABASE_URL", hide_env_values = true)]
+        legacy_database_url: String,
+        /// Do everything, report, and write nothing.
+        #[arg(long)]
+        dry_run: bool,
+        #[command(flatten)]
+        database: DatabaseArgs,
+    },
+    /// Forbid any further import. Run it once v2 is live.
+    Lock(DatabaseArgs),
 }
 
 #[derive(Subcommand)]
@@ -72,6 +94,20 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Command::Admin { command } => admin(command).await,
+        Command::Legacy { command } => match command {
+            LegacyCommand::Import { legacy_database_url, dry_run, database } => {
+                let legacy = db::connect(&legacy_database_url).await.context("connecting to the v1 database")?;
+                let pool = db::connect(&database.database_url).await?;
+                print!("{}", legacy_import::run(&legacy, &pool, dry_run).await?);
+                Ok(())
+            }
+            LegacyCommand::Lock(database) => {
+                let pool = db::connect(&database.database_url).await?;
+                legacy_import::lock(&pool).await?;
+                println!("the legacy import is now locked");
+                Ok(())
+            }
+        },
     }
 }
 

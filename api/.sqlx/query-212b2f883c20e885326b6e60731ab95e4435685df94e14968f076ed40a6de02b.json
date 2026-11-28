@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "TRUNCATE app.profile, app.now_item, app.project, app.research_topic, app.reference,\n                  app.trajectory_station, app.chapter_revision, app.chapter, app.book,\n                  app.session, app.admin_user",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "212b2f883c20e885326b6e60731ab95e4435685df94e14968f076ed40a6de02b"
+}

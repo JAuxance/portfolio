@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.chapter_revision (chapter_id, version, title, content_html, word_count, source, created_at)\n                 VALUES ($1, 0, $2, $3, $4, 'legacy_import', $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a365443e4c900e073b989d347ed7606a45a4dc781e2983848b60603167bbb815"
+}

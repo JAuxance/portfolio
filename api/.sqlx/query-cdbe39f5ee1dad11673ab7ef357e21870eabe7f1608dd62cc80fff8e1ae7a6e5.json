@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.profile (id, name, handle, email_public, github, linkedin, twitter, readcv, abstract_en,\n                                      abstract_fr, contact_blurb_en, contact_blurb_fr, default_locale, updated_at)\n             VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cdbe39f5ee1dad11673ab7ef357e21870eabe7f1608dd62cc80fff8e1ae7a6e5"
+}

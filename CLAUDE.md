@@ -36,6 +36,7 @@ cargo sqlx prepare -- --all-targets             # after changing any query: refr
 cargo run -q -- openapi > openapi.json          # after changing any route or type: refresh the contract (committed)
 cargo run -- serve --insecure-cookies           # http://127.0.0.1:8080
 printf '%s\n' "$PASSWORD" | cargo run -- admin create --email you@example.com
+cargo run -- legacy import --dry-run --legacy-database-url "$V1_URL"   # report only; see api/src/legacy_import.rs
 ```
 
 ## Back-end rules

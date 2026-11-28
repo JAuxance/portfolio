@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.admin_user (legacy_id, email, password_hash, totp_secret, totp_enabled, totp_last_step,\n                                         created_at)\n             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7de36067b55a96a068dafb1f319d716ccf385bb83b47af2476ccc1937d7f991d"
+}

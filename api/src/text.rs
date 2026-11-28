@@ -75,6 +75,24 @@ pub fn plain_text(value: &str) -> String {
     WHITESPACE.replace_all(&decode_entities(&stripped), " ").trim().to_owned()
 }
 
+/// Turns a plain-text chapter into HTML the way v1's reader displayed it:
+/// blank lines separate paragraphs, single line breaks are kept.
+pub fn plain_text_to_html(value: &str) -> String {
+    static PARAGRAPH_BREAK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n{2,}").expect("valid regex"));
+    PARAGRAPH_BREAK
+        .split(value)
+        .map(|paragraph| {
+            let escaped = paragraph
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
+                .replace('\'', "&#39;");
+            format!("<p>{}</p>", escaped.replace('\n', "<br>"))
+        })
+        .collect()
+}
+
 /// Number of words in a chapter body. Hyphenated and apostrophised forms
 /// ("l'encre", "full-stack") count once.
 pub fn count_words(value: &str) -> usize {
@@ -112,6 +130,15 @@ mod tests {
     fn plain_text_from_light_markdown() {
         let markdown = "# Titre\n\n> Une citation\n\n- un *point*\n1. un `autre`\n\nVoir [ce lien](https://example.com) et ![img](a.png).\n\n```\ncode ignoré\n```";
         assert_eq!(plain_text(markdown), "Titre Une citation un point un autre Voir ce lien et .");
+    }
+
+    #[test]
+    fn plain_text_becomes_paragraphs() {
+        assert_eq!(
+            plain_text_to_html("Un.\nDeux.\n\n\nTrois & <b>"),
+            "<p>Un.<br>Deux.</p><p>Trois &amp; &lt;b&gt;</p>"
+        );
+        assert_eq!(plain_text_to_html("Seul"), "<p>Seul</p>");
     }
 
     #[test]

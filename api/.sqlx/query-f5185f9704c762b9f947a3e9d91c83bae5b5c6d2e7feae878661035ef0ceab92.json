@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.project\n                (legacy_id, slug, name_en, name_fr, tagline_en, tagline_fr, status, stack, live_url, repo_url,\n                 featured, position, published, context, architecture, decisions, lessons, hero_media,\n                 timeline_en, timeline_fr, role_en, role_fr, team_en, team_fr, context_label_en,\n                 context_label_fr, created_at, updated_at)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,\n                     $21, $22, $23, $24, $25, $26, $27, $28)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5185f9704c762b9f947a3e9d91c83bae5b5c6d2e7feae878661035ef0ceab92"
+}

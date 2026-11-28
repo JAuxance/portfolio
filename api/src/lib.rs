@@ -10,6 +10,7 @@ pub mod domain;
 pub mod error;
 pub mod html;
 pub mod http;
+pub mod legacy_import;
 pub mod media;
 pub mod state;
 pub mod text;
