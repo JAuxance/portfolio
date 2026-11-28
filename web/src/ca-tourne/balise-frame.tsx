@@ -72,7 +72,10 @@ export function BaliseFrame({
       src={source}
       title="Balise"
       allow="fullscreen; clipboard-write"
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 0 }}
+      // Classes, not an inline style: extensions such as Dark Reader rewrite inline styles before
+      // React starts, which React then reports as a mismatch. They may still add attributes.
+      className="fixed inset-0 h-full w-full border-0"
+      suppressHydrationWarning
     />
   );
 }

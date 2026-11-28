@@ -7,6 +7,13 @@
  * the whole state (see the end of Balise's ui/app.js). This file answers that
  * channel from memory.
  *
+ * The channel has another name here, `window.baliseShell`; sync.mjs renames
+ * it in the copied script. `window.chrome.webview` cannot be used: a WebView2
+ * browser, Balise itself included, already gives one to every page, a page
+ * cannot replace it, and with web messages off (Balise's setting for pages)
+ * it throws when used. Under its own name the copy also can never talk to a
+ * real shell, whatever happens to this file.
+ *
  * What is true here and what is not:
  * - Tabs, pinning, moving, closing and reopening, back and forward, the two
  *   layouts, the sidebar width, favourites, history, suggestions, language,
@@ -88,8 +95,7 @@
     for (const listener of [...listeners]) listener({ data });
   };
 
-  window.chrome ??= {};
-  window.chrome.webview = {
+  const shell = {
     postMessage(json) {
       let message;
       try {
@@ -107,6 +113,7 @@
       if (type === 'message') listeners.delete(listener);
     },
   };
+  Object.defineProperty(window, 'baliseShell', { value: shell });
 
   /* ── addresses ───────────────────────────────────────────────────────── */
 

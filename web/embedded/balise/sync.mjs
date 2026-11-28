@@ -8,8 +8,10 @@
  *   node embedded/balise/sync.mjs        (from web/)
  *
  * Balise's files are copied as they are, except for what a page cannot do:
- * its root-absolute addresses become relative, and index.html gains two tags.
- * Each of those edits fails loudly if Balise's markup has changed.
+ * its root-absolute addresses become relative, index.html gains two tags, and
+ * app.js reaches its shell as `window.baliseShell` instead of
+ * `window.chrome.webview` (see shim.js for why). Each of those edits fails
+ * loudly if Balise's files have changed.
  */
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -35,9 +37,18 @@ function swap(text, from, to, file) {
 
 await mkdir(join(out, 'pages'), { recursive: true });
 
-for (const file of ['app.js', 'i18n.js', 'style.css', 'newtab.css']) {
+for (const file of ['i18n.js', 'style.css', 'newtab.css']) {
   await cp(join(repo, 'ui', file), join(out, file));
 }
+
+// The two places where the interface reaches its shell: sending, and listening.
+const SHELL = 'window.chrome.webview';
+const script = await readFile(join(repo, 'ui', 'app.js'), 'utf8');
+const uses = script.split(SHELL).length - 1;
+if (uses !== 2) throw new Error(`balise: app.js names ${SHELL} ${uses} times, 2 expected`);
+const renamed = script.replaceAll(SHELL, 'window.baliseShell');
+if (/\bchrome\s*\.\s*webview\b/.test(renamed)) throw new Error('balise: app.js still reaches chrome.webview some other way');
+await writeFile(join(out, 'app.js'), renamed);
 await cp(join(repo, 'assets', 'brand', 'balise.svg'), join(out, 'balise.svg'));
 
 let index = await readFile(join(repo, 'ui', 'index.html'), 'utf8');
