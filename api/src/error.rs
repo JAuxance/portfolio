@@ -9,7 +9,7 @@ use axum::{
 use serde::Serialize;
 
 /// A single invalid field in a request body.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, utoipa::ToSchema)]
 pub struct FieldError {
     /// JSON pointer-ish path of the field, e.g. `tagline.fr`.
     pub path: String,
@@ -23,10 +23,29 @@ impl FieldError {
     }
 }
 
+/// Shape of every error response (documentation only; see [`ApiError`]).
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = Problem)]
+pub struct ProblemSchema {
+    /// Short human-readable summary.
+    pub title: String,
+    /// HTTP status code.
+    pub status: u16,
+    /// Stable machine-readable code, e.g. `validation_failed`, `totp_required`.
+    pub code: String,
+    pub detail: Option<String>,
+    /// Present on validation failures: one entry per invalid field.
+    #[serde(default)]
+    pub errors: Vec<FieldError>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("not found")]
     NotFound,
+    /// The request could not be understood (malformed JSON, wrong types…).
+    #[error("bad request: {code}")]
+    BadRequest { code: &'static str, detail: String },
     #[error("authentication required")]
     Unauthorized,
     /// Login failed for a reason the client must act on (`totp_required`, `totp_invalid`, …).
@@ -49,6 +68,8 @@ struct Problem<'a> {
     title: &'a str,
     status: u16,
     code: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<&'a str>,
     #[serde(skip_serializing_if = "<[FieldError]>::is_empty")]
     errors: &'a [FieldError],
 }
@@ -57,6 +78,7 @@ impl ApiError {
     fn parts(&self) -> (StatusCode, &'static str, &'static str) {
         match self {
             ApiError::NotFound => (StatusCode::NOT_FOUND, "Not found", "not_found"),
+            ApiError::BadRequest { code, .. } => (StatusCode::BAD_REQUEST, "Bad request", code),
             ApiError::Unauthorized => (StatusCode::UNAUTHORIZED, "Authentication required", "unauthorized"),
             ApiError::AuthFailed(code) => (StatusCode::UNAUTHORIZED, "Authentication failed", code),
             ApiError::Forbidden(code) => (StatusCode::FORBIDDEN, "Forbidden", code),
@@ -79,12 +101,41 @@ impl IntoResponse for ApiError {
             ApiError::Validation(errors) => errors,
             _ => &[],
         };
-        let body = Json(Problem { title, status: status.as_u16(), code, errors });
+        let detail = match &self {
+            ApiError::BadRequest { detail, .. } => Some(detail.as_str()),
+            _ => None,
+        };
+        let body = Json(Problem { title, status: status.as_u16(), code, detail, errors });
         (status, [(header::CONTENT_TYPE, "application/problem+json")], body).into_response()
     }
 }
 
+impl From<sqlx::Error> for ApiError {
+    fn from(error: sqlx::Error) -> Self {
+        ApiError::Internal(error.into())
+    }
+}
+
 pub type ApiResult<T> = Result<T, ApiError>;
+
+/// `Json` extractor whose failures are reported as problem+json like every
+/// other error, instead of axum's plain-text rejections.
+pub struct ApiJson<T>(pub T);
+
+impl<S, T> axum::extract::FromRequest<S> for ApiJson<T>
+where
+    S: Send + Sync,
+    T: serde::de::DeserializeOwned,
+{
+    type Rejection = ApiError;
+
+    async fn from_request(request: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
+        match Json::<T>::from_request(request, state).await {
+            Ok(Json(value)) => Ok(ApiJson(value)),
+            Err(rejection) => Err(ApiError::BadRequest { code: "invalid_body", detail: rejection.body_text() }),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

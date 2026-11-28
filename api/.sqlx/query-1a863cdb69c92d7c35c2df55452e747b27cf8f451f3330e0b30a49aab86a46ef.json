@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.project\n            (slug, name_en, name_fr, tagline_en, tagline_fr, status, stack, live_url, repo_url, featured,\n             position, published, context, architecture, decisions, lessons, hero_media,\n             timeline_en, timeline_fr, role_en, role_fr, team_en, team_fr, context_label_en, context_label_fr)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,\n                 (SELECT COALESCE(MAX(position), -1) + 1 FROM app.project),\n                 $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1a863cdb69c92d7c35c2df55452e747b27cf8f451f3330e0b30a49aab86a46ef"
+}

@@ -1,0 +1,32 @@
+name: portfolio-v2-dev
+
+# Local Postgres for v2 development and tests. Separate from the v1 dev stack
+# (docker-compose.yml at the repo root, port 5432) so both can run side by side.
+#
+#   docker compose -f infra/compose.dev.yml up -d
+#
+# Mirrors production's shape: the `postgres` superuser owns `public` (where
+# v1's Prisma tables live), and the API connects as `portfolio_api`, which owns
+# only the `app` schema.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: portfolio
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./dev-db/init.sql:/docker-entrypoint-initdb.d/10-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d portfolio"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

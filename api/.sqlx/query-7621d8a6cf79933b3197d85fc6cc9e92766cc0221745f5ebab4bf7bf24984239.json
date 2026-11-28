@@ -1,0 +1,353 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, slug, name_en, name_fr, tagline_en, tagline_fr, status, stack, live_url, repo_url,\n                  featured, position, published,\n                  context AS \"context: Json<Vec<Localized>>\",\n                  architecture AS \"architecture: Json<Vec<ArchitectureLayer>>\",\n                  decisions AS \"decisions: Json<Vec<Decision>>\",\n                  lessons AS \"lessons: Json<Vec<Lesson>>\",\n                  hero_media, timeline_en, timeline_fr, role_en, role_fr, team_en, team_fr,\n                  context_label_en, context_label_fr, created_at, updated_at\n           FROM app.project WHERE slug = $1 AND (published OR $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "name_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "name_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "tagline_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "tagline_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "tagline_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "tagline_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "stack",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "stack"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "live_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "live_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "repo_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "repo_url"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "featured",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "featured"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "published",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "context: Json<Vec<Localized>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "context"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "architecture: Json<Vec<ArchitectureLayer>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "architecture"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "decisions: Json<Vec<Decision>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "decisions"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "lessons: Json<Vec<Lesson>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "lessons"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "hero_media",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "hero_media"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "timeline_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "timeline_en"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "timeline_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "timeline_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "role_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "role_en"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "role_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "role_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "team_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "team_en"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "team_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "team_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "context_label_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "context_label_en"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "context_label_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "context_label_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 26,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "app.project",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "7621d8a6cf79933b3197d85fc6cc9e92766cc0221745f5ebab4bf7bf24984239"
+}

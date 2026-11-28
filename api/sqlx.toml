@@ -1,0 +1,5 @@
+# The API owns the `app` schema and nothing else; its migration bookkeeping
+# lives there too, so `public` (v1's Prisma tables) is never written to.
+[migrate]
+create-schemas = ["app"]
+table-name = "app._sqlx_migrations"

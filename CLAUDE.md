@@ -7,9 +7,9 @@ A-to-Z rewrite of the portfolio, on branch `v2`. The v1 app (Next 15 + Prisma, a
 | Path | What |
 |---|---|
 | `web/` | v2 front end — Next.js 16 (App Router), React 19, Tailwind 4, own pnpm root |
-| `api/` | v2 back end — Rust (Axum; SQLx + PostgreSQL schema `app` still to come). Pure modules so far: TOTP, passwords, tokens, HTML sanitiser, word counts, upload sniffing |
+| `api/` | v2 back end — Rust: Axum + SQLx on PostgreSQL (schema `app`), OpenAPI via utoipa |
 | `studio/` | Offline media — ffmpeg, Remotion, Manim _(not started)_ |
-| `infra/` | Compose files and deploy scripts for v2 _(not started)_ |
+| `infra/` | `compose.dev.yml` (local Postgres); production compose and deploy scripts still to come |
 | repo root | v1 app, read-only reference for content and behaviour |
 
 ## Commands (`web/`)
@@ -26,12 +26,26 @@ node scripts/shot.mjs "http://localhost:3200/lab/encre?tier=high" /tmp/shots "wa
 ## Commands (`api/`)
 
 ```bash
-cargo test                                   # unit tests (no database needed yet)
+docker compose -f infra/compose.dev.yml up -d   # Postgres 16 on 127.0.0.1:54329 (v1 dev uses 5432)
+cp api/.env.example api/.env                    # once
+cd api
+sqlx migrate run                                # apply migrations to the dev database
+cargo test                                      # unit tests + end-to-end tests, one fresh database per test
 cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo run -- serve --bind 127.0.0.1:8787     # GET /healthz
+cargo sqlx prepare -- --all-targets             # after changing any query: refresh .sqlx/ (committed)
+cargo run -q -- openapi > openapi.json          # after changing any route or type: refresh the contract (committed)
+cargo run -- serve --insecure-cookies           # http://127.0.0.1:8080
+printf '%s\n' "$PASSWORD" | cargo run -- admin create --email you@example.com
 ```
 
-Behaviour ported from v1 must stay identical: when changing `api/src/text.rs`, `html.rs`, `auth/totp.rs` or `media/sniff.rs`, compare against the v1 source named in each module header (word counts were checked against `src/lib/book-html.ts` run with `tsx`).
+## Back-end rules
+
+- All SQL lives in `api/src/db/`, uses the compile-time checked `sqlx::query!` macros, and names tables with their schema (`app.project`). The API owns `app` and has no rights on `public`.
+- Every `/api/admin` route is registered in `api/src/http/admin/` and so sits behind `require_admin` (session + CSRF token + origin check on writes). A test walks the OpenAPI document and fails if an admin route answers anything but 401 to an anonymous request.
+- Handlers are registered with `utoipa-axum` (`routes!`), so a route cannot exist without being in `openapi.json`, which the front end's client is generated from.
+- Errors are `ApiError` → `application/problem+json` with a stable `code`. Validation collects every invalid field (`api/src/validate.rs`); never return on the first one.
+- Behaviour ported from v1 must stay identical: when changing `text.rs`, `html.rs`, `auth/totp.rs` or `media/sniff.rs`, compare against the v1 source named in the module header (word counts were checked against `src/lib/book-html.ts` run with `tsx`).
+- Secrets never go in logs or `Debug` output (`Config` is deliberately not `Debug`); passwords reach the CLI on standard input.
 
 ## Front-end rules
 

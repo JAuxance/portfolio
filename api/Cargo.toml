@@ -9,7 +9,9 @@ anyhow = "1.0.105"
 argon2 = "0.6.0"
 axum = "0.8.9"
 bcrypt = "0.19.3"
+chrono = { version = "0.4.45", default-features = false, features = ["serde", "clock", "std"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
+dotenvy = "0.15.7"
 hex = "0.4.3"
 hmac = "0.13.0"
 rand = "0.10.4"
@@ -18,6 +20,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sha1 = "0.11.0"
 sha2 = "0.11.2"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "macros", "migrate", "uuid", "chrono", "json", "derive", "sqlx-toml"] }
 subtle = "2.6.1"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal"] }
@@ -25,7 +28,22 @@ tower-http = { version = "0.7.1", features = ["trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 unicode-normalization = "0.1.26"
+utoipa = { version = "6.0.0", features = ["axum_extras", "uuid", "chrono"] }
+utoipa-axum = "0.3.0"
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 [dev-dependencies]
+bcrypt = "0.19.3"
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }
+
+# Password hashing is deliberately expensive; unoptimised it makes the test
+# suite crawl. Optimise just those crates in development builds.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.bcrypt]
+opt-level = 3
+[profile.dev.package.blowfish]
+opt-level = 3

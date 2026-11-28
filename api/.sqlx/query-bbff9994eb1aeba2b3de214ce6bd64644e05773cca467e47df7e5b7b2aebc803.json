@@ -1,0 +1,183 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO app.profile\n            (id, name, handle, email_public, github, linkedin, twitter, readcv,\n             abstract_en, abstract_fr, contact_blurb_en, contact_blurb_fr, default_locale)\n         VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)\n         ON CONFLICT (id) DO UPDATE SET\n            name = EXCLUDED.name, handle = EXCLUDED.handle, email_public = EXCLUDED.email_public,\n            github = EXCLUDED.github, linkedin = EXCLUDED.linkedin, twitter = EXCLUDED.twitter,\n            readcv = EXCLUDED.readcv, abstract_en = EXCLUDED.abstract_en, abstract_fr = EXCLUDED.abstract_fr,\n            contact_blurb_en = EXCLUDED.contact_blurb_en, contact_blurb_fr = EXCLUDED.contact_blurb_fr,\n            default_locale = EXCLUDED.default_locale, updated_at = now()\n         RETURNING name, handle, email_public, github, linkedin, twitter, readcv,\n                   abstract_en, abstract_fr, contact_blurb_en, contact_blurb_fr, default_locale, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "handle",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "handle"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email_public",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "email_public"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "github",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "github"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "linkedin",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "linkedin"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "twitter",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "twitter"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "readcv",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "readcv"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "abstract_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "abstract_en"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "abstract_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "abstract_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "contact_blurb_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "contact_blurb_en"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "contact_blurb_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "contact_blurb_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "default_locale",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "default_locale"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bbff9994eb1aeba2b3de214ce6bd64644e05773cca467e47df7e5b7b2aebc803"
+}

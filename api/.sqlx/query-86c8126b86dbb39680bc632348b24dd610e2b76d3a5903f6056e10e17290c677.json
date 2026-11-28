@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.project SET\n            slug = $2, name_en = $3, name_fr = $4, tagline_en = $5, tagline_fr = $6, status = $7, stack = $8,\n            live_url = $9, repo_url = $10, featured = $11, published = $12, context = $13, architecture = $14,\n            decisions = $15, lessons = $16, hero_media = $17, timeline_en = $18, timeline_fr = $19,\n            role_en = $20, role_fr = $21, team_en = $22, team_fr = $23, context_label_en = $24,\n            context_label_fr = $25, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "86c8126b86dbb39680bc632348b24dd610e2b76d3a5903f6056e10e17290c677"
+}

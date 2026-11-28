@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.project SET featured = false WHERE featured",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5a32f254cf4d4a75183e9c15a28a6f70b0798d7b94f3329a412f44f23b8bd733"
+}

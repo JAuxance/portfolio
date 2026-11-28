@@ -1,0 +1,170 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT name, handle, email_public, github, linkedin, twitter, readcv,\n                abstract_en, abstract_fr, contact_blurb_en, contact_blurb_fr, default_locale, updated_at\n         FROM app.profile",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "handle",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "handle"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email_public",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "email_public"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "github",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "github"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "linkedin",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "linkedin"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "twitter",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "twitter"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "readcv",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "readcv"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "abstract_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "abstract_en"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "abstract_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "abstract_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "contact_blurb_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "contact_blurb_en"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "contact_blurb_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "contact_blurb_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "default_locale",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "default_locale"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "app.profile",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0dcee11f06c13997edd020397f6de70d8d24cca7a74ad6ea07bcf77292eedd97"
+}
