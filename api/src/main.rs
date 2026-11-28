@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 use portfolio_api::{
     auth::password,
     config::{Config, DatabaseArgs},
-    db, http, legacy_import,
+    db, http, legacy_import, media,
     state::{AppState, Settings},
 };
 use std::{io::Read, net::SocketAddr, time::Duration};
@@ -28,10 +28,26 @@ enum Command {
         #[command(subcommand)]
         command: AdminCommand,
     },
+    /// Manage uploaded media.
+    Media {
+        #[command(subcommand)]
+        command: MediaCommand,
+    },
     /// Bring v1's content over.
     Legacy {
         #[command(subcommand)]
         command: LegacyCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum MediaCommand {
+    /// Register files already present in the uploads directory (v1's uploads).
+    Ingest {
+        #[arg(long, env = "API_UPLOADS_DIR", default_value = "uploads")]
+        uploads_dir: std::path::PathBuf,
+        #[command(flatten)]
+        database: DatabaseArgs,
     },
 }
 
@@ -94,6 +110,14 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         Command::Admin { command } => admin(command).await,
+        Command::Media { command } => match command {
+            MediaCommand::Ingest { uploads_dir, database } => {
+                let pool = db::connect(&database.database_url).await?;
+                let added = media::library::ingest(&pool, &uploads_dir).await?;
+                println!("{added} file(s) added to the media library");
+                Ok(())
+            }
+        },
         Command::Legacy { command } => match command {
             LegacyCommand::Import { legacy_database_url, dry_run, database } => {
                 let legacy = db::connect(&legacy_database_url).await.context("connecting to the v1 database")?;

@@ -59,6 +59,13 @@ pub enum ApiError {
     Validation(Vec<FieldError>),
     #[error("too many requests")]
     RateLimited,
+    #[error("payload too large")]
+    PayloadTooLarge,
+    #[error("unsupported media type")]
+    UnsupportedMedia,
+    /// Understood, but cannot be processed; `detail` tells the author why.
+    #[error("unprocessable: {code}")]
+    Unprocessable { code: &'static str, detail: String },
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
@@ -85,6 +92,11 @@ impl ApiError {
             ApiError::Conflict(code) => (StatusCode::CONFLICT, "Conflict", code),
             ApiError::Validation(_) => (StatusCode::UNPROCESSABLE_ENTITY, "Validation failed", "validation_failed"),
             ApiError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "Too many requests", "rate_limited"),
+            ApiError::PayloadTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "Payload too large", "too_large"),
+            ApiError::UnsupportedMedia => {
+                (StatusCode::UNSUPPORTED_MEDIA_TYPE, "Unsupported media type", "unsupported_media")
+            }
+            ApiError::Unprocessable { code, .. } => (StatusCode::UNPROCESSABLE_ENTITY, "Unprocessable", code),
             ApiError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "Internal error", "internal"),
         }
     }
@@ -102,7 +114,7 @@ impl IntoResponse for ApiError {
             _ => &[],
         };
         let detail = match &self {
-            ApiError::BadRequest { detail, .. } => Some(detail.as_str()),
+            ApiError::BadRequest { detail, .. } | ApiError::Unprocessable { detail, .. } => Some(detail.as_str()),
             _ => None,
         };
         let body = Json(Problem { title, status: status.as_u16(), code, detail, errors });

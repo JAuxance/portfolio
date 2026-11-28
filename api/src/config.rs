@@ -33,6 +33,14 @@ pub struct Config {
     #[arg(long, env = "API_SESSION_HOURS", default_value_t = 168)]
     pub session_hours: i64,
 
+    /// Directory uploaded media is stored in (a persistent volume in production).
+    #[arg(long, env = "API_UPLOADS_DIR", default_value = "uploads")]
+    pub uploads_dir: std::path::PathBuf,
+
+    /// Largest accepted upload, in megabytes.
+    #[arg(long, env = "API_MAX_UPLOAD_MB", default_value_t = 50)]
+    pub max_upload_mb: u64,
+
     /// Read client addresses from `X-Forwarded-For`. Enable only when the API
     /// is reachable solely through a trusted proxy (the web container).
     #[arg(long, env = "API_TRUST_FORWARDED_FOR")]

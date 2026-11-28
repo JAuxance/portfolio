@@ -6,6 +6,7 @@
 
 pub mod auth;
 pub mod book;
+pub mod media;
 pub mod now;
 pub mod profile;
 pub mod projects;

@@ -3,6 +3,7 @@
 //! for writes an allowed origin and the session's CSRF token.
 
 pub mod book;
+pub mod media;
 pub mod now;
 pub mod profile;
 pub mod projects;
@@ -43,6 +44,7 @@ pub fn router(state: AppState) -> OpenApiRouter<AppState> {
         .merge(trajectory::router())
         .merge(book::router())
         .merge(security::router())
+        .merge(media::router(state.settings.max_upload_bytes))
         // One guard for the whole admin surface: a route cannot forget it.
         // `route_layer`, not `layer`: it must not wrap the fallback, or every
         // unknown path of the whole API would answer 401 instead of 404.

@@ -1,6 +1,6 @@
 use crate::{auth::limiter::RateLimiter, config::Config};
 use sqlx::PgPool;
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 /// The part of the configuration request handlers need.
 #[derive(Debug, Clone)]
@@ -9,6 +9,8 @@ pub struct Settings {
     pub insecure_cookies: bool,
     pub session_ttl: chrono::Duration,
     pub trust_forwarded_for: bool,
+    pub uploads_dir: PathBuf,
+    pub max_upload_bytes: u64,
 }
 
 impl From<&Config> for Settings {
@@ -22,6 +24,8 @@ impl From<&Config> for Settings {
             insecure_cookies: config.insecure_cookies,
             session_ttl: chrono::Duration::hours(config.session_hours.max(1)),
             trust_forwarded_for: config.trust_forwarded_for,
+            uploads_dir: config.uploads_dir.clone(),
+            max_upload_bytes: config.max_upload_mb.max(1) * 1024 * 1024,
         }
     }
 }
@@ -34,6 +38,8 @@ impl Settings {
             insecure_cookies: true,
             session_ttl: chrono::Duration::hours(1),
             trust_forwarded_for: true,
+            uploads_dir: PathBuf::from("uploads"),
+            max_upload_bytes: 50 * 1024 * 1024,
         }
     }
 }

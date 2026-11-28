@@ -37,6 +37,7 @@ cargo run -q -- openapi > openapi.json          # after changing any route or ty
 cargo run -- serve --insecure-cookies           # http://127.0.0.1:8080
 printf '%s\n' "$PASSWORD" | cargo run -- admin create --email you@example.com
 cargo run -- legacy import --dry-run --legacy-database-url "$V1_URL"   # report only; see api/src/legacy_import.rs
+cargo run -- media ingest                       # register files already in the uploads directory
 ```
 
 ## Back-end rules
@@ -46,6 +47,7 @@ cargo run -- legacy import --dry-run --legacy-database-url "$V1_URL"   # report 
 - Handlers are registered with `utoipa-axum` (`routes!`), so a route cannot exist without being in `openapi.json`, which the front end's client is generated from.
 - Errors are `ApiError` → `application/problem+json` with a stable `code`. Validation collects every invalid field (`api/src/validate.rs`); never return on the first one.
 - Behaviour ported from v1 must stay identical: when changing `text.rs`, `html.rs`, `auth/totp.rs` or `media/sniff.rs`, compare against the v1 source named in the module header (word counts were checked against `src/lib/book-html.ts` run with `tsx`).
+- Uploads: only names matching `store::is_served_name` are ever joined to the uploads directory; images are always re-encoded (WebP), never stored as received, except animated WebP.
 - Secrets never go in logs or `Debug` output (`Config` is deliberately not `Debug`); passwords reach the CLI on standard input.
 
 ## Front-end rules

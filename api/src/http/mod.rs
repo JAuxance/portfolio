@@ -6,6 +6,7 @@
 
 pub mod admin;
 pub mod auth;
+pub mod files;
 pub mod public;
 
 use crate::state::AppState;
@@ -47,7 +48,8 @@ pub fn build(state: AppState) -> (Router, utoipa::openapi::OpenApi) {
         .merge(auth::router())
         .merge(admin::router(state.clone()))
         .split_for_parts();
-    (router.with_state(state).layer(TraceLayer::new_for_http()), api)
+    // File downloads are plain routes: they are not part of the JSON contract.
+    (router.merge(files::router()).with_state(state).layer(TraceLayer::new_for_http()), api)
 }
 
 pub fn router(state: AppState) -> Router {

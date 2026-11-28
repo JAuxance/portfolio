@@ -425,6 +425,142 @@
         }
       }
     },
+    "/api/admin/media": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Every file in the library, newest first.",
+        "operationId": "listMedia",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Media"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Upload a file (multipart field `file`). Images are re-encoded to WebP, at\nmost 2400 pixels wide; videos are stored as they are.",
+        "operationId": "uploadMedia",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`missing_file` or `invalid_upload`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media`: not an image, WebM or MP4",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`unreadable_media`: the file could not be processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/media/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete a file. Refused while a project still uses it.",
+        "operationId": "deleteMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`media_in_use`: a project uses this file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/now-items": {
       "get": {
         "tags": [
@@ -2698,6 +2834,65 @@
         },
         "additionalProperties": false
       },
+      "Media": {
+        "type": "object",
+        "description": "A file in the media library.",
+        "required": [
+          "id",
+          "url",
+          "fileName",
+          "kind",
+          "bytes",
+          "createdAt"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`image` or `video`."
+          },
+          "originalName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the file as it was uploaded."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the file is served, e.g. `/media/0123456789abcdef.webp`."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Pixel size; images only."
+          }
+        }
+      },
       "NowItem": {
         "type": "object",
         "description": "One line of \"what I am doing right now\".",
@@ -3711,6 +3906,20 @@
           }
         },
         "additionalProperties": false
+      },
+      "UploadForm": {
+        "type": "object",
+        "description": "Multipart form of an upload (documentation only).",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "The file: a JPEG, PNG, GIF or WebP image, or a WebM or MP4 video."
+          }
+        }
       }
     }
   },

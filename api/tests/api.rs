@@ -62,6 +62,16 @@ impl Reply {
 }
 
 impl TestApp {
+    /// An app with its own empty uploads directory and a 64 KiB upload limit.
+    async fn with_uploads(pool: PgPool) -> (Self, std::path::PathBuf) {
+        let directory = std::env::temp_dir().join(format!("portfolio-api-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let hash = bcrypt::hash(PASSWORD, 4).unwrap();
+        db::auth::create_user(&pool, EMAIL, &hash).await.unwrap();
+        let settings = Settings { uploads_dir: directory.clone(), max_upload_bytes: 64 * 1024, ..Settings::local() };
+        (Self { router: http::router(AppState::new(pool.clone(), settings)), pool }, directory)
+    }
+
     async fn new(pool: PgPool) -> Self {
         // A bcrypt hash at the lowest cost: fast, and it exercises the upgrade path v1 accounts take.
         let hash = bcrypt::hash(PASSWORD, 4).unwrap();
@@ -1009,4 +1019,258 @@ async fn sessions_are_listed_and_other_ones_can_be_ended(pool: PgPool) {
     assert_eq!(app.get("/api/admin/session", Some(&elsewhere)).await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(app.get("/api/admin/session", Some(&here)).await.status, StatusCode::OK);
     assert_eq!(app.get("/api/admin/security/sessions", Some(&here)).await.body.as_array().unwrap().len(), 1);
+}
+
+// ───────────────────────────── media ─────────────────────────────
+
+/// A multipart/form-data request body with a single file field.
+fn multipart(field: &str, file_name: &str, bytes: &[u8]) -> (String, Vec<u8>) {
+    let boundary = "portfolio-test-boundary-7f3a";
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+fn upload_request(field: &str, file_name: &str, bytes: &[u8], login: Option<&Login>) -> Request<Body> {
+    let (content_type, body) = multipart(field, file_name, bytes);
+    let mut builder = Request::builder()
+        .method(Method::POST)
+        .uri("/api/admin/media")
+        .header(header::ORIGIN, ORIGIN)
+        .header(header::CONTENT_TYPE, content_type);
+    if let Some(login) = login {
+        builder = builder.header(header::COOKIE, &login.cookie).header("x-csrf-token", &login.csrf);
+    }
+    builder.body(Body::from(body)).unwrap()
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let picture =
+        image::RgbImage::from_fn(width, height, |x, y| image::Rgb([(x * 7 % 256) as u8, (y * 5 % 256) as u8, 90]));
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+    bytes.into_inner()
+}
+
+/// Bytes that pass for a WebM file (the store checks the signature, as v1 did).
+fn webm(len: usize) -> Vec<u8> {
+    let mut bytes = vec![0x1a, 0x45, 0xdf, 0xa3];
+    bytes.extend((0..len - 4).map(|i| (i % 251) as u8));
+    bytes
+}
+
+async fn raw_get(app: &TestApp, uri: &str, range: Option<&str>) -> (StatusCode, HeaderMap, Vec<u8>) {
+    let mut builder = Request::get(uri);
+    if let Some(range) = range {
+        builder = builder.header(header::RANGE, range);
+    }
+    let response = app.router.clone().oneshot(builder.body(Body::empty()).unwrap()).await.unwrap();
+    let (status, headers) = (response.status(), response.headers().clone());
+    (status, headers, response.into_body().collect().await.unwrap().to_bytes().to_vec())
+}
+
+fn files_in(directory: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> =
+        std::fs::read_dir(directory).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    names
+}
+
+#[sqlx::test]
+async fn an_uploaded_image_is_stored_as_webp_and_served(pool: PgPool) {
+    let (app, directory) = TestApp::with_uploads(pool).await;
+    let login = app.login().await;
+
+    let reply = app.send(upload_request("file", "Mon écran.png", &png(320, 200), Some(&login))).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{:?}", reply.body);
+    let media = &reply.body;
+    assert_eq!(
+        (media["kind"].as_str(), media["width"].as_i64(), media["height"].as_i64()),
+        (Some("image"), Some(320), Some(200))
+    );
+    assert_eq!(media["originalName"], "Mon écran.png");
+    let file_name = media["fileName"].as_str().unwrap().to_owned();
+    assert!(file_name.ends_with(".webp") && file_name.len() == 21, "{file_name}");
+    assert_eq!(media["url"], format!("/media/{file_name}"));
+    assert_eq!(files_in(&directory), std::slice::from_ref(&file_name), "exactly the stored file, no temporary left");
+
+    for uri in [format!("/media/{file_name}"), format!("/uploads/{file_name}")] {
+        let (status, headers, body) = raw_get(&app, &uri, None).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(headers[header::CONTENT_TYPE], "image/webp");
+        assert_eq!(headers[header::CACHE_CONTROL], "public, max-age=31536000, immutable");
+        assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert_eq!(&body[..4], b"RIFF");
+        assert_eq!(body.len() as i64, media["bytes"].as_i64().unwrap());
+    }
+
+    let list = app.get("/api/admin/media", Some(&login)).await;
+    assert_eq!(list.body.as_array().unwrap().len(), 1);
+    assert_eq!(list.body[0]["id"], media["id"]);
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[sqlx::test]
+async fn a_video_is_kept_as_is_and_can_be_seeked(pool: PgPool) {
+    let (app, directory) = TestApp::with_uploads(pool).await;
+    let login = app.login().await;
+    let original = webm(5004);
+
+    let reply = app.send(upload_request("file", "demo.webm", &original, Some(&login))).await;
+    assert_eq!(reply.status, StatusCode::CREATED, "{:?}", reply.body);
+    assert_eq!((reply.body["kind"].as_str(), reply.body["bytes"].as_i64()), (Some("video"), Some(5004)));
+    assert_eq!(reply.body["width"], Value::Null);
+    let url = reply.body["url"].as_str().unwrap().to_owned();
+    assert!(url.ends_with(".webm"));
+
+    let (status, headers, body) = raw_get(&app, &url, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers[header::CONTENT_TYPE], "video/webm");
+    assert_eq!(headers[header::ACCEPT_RANGES], "bytes");
+    assert_eq!(body, original, "stored byte for byte");
+
+    // A player seeking into the file asks for a range and gets only that.
+    let (status, headers, body) = raw_get(&app, &url, Some("bytes=1000-1099")).await;
+    assert_eq!(status, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(headers[header::CONTENT_RANGE], "bytes 1000-1099/5004");
+    assert_eq!(body, &original[1000..1100]);
+
+    let (status, _, _) = raw_get(&app, &url, Some("bytes=9000-9100")).await;
+    assert_eq!(status, StatusCode::RANGE_NOT_SATISFIABLE);
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[sqlx::test]
+async fn bad_uploads_are_refused_and_leave_nothing_behind(pool: PgPool) {
+    let (app, directory) = TestApp::with_uploads(pool).await;
+    let login = app.login().await;
+
+    let anonymous = app.send(upload_request("file", "a.png", &png(8, 8), None)).await;
+    assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
+
+    let script = app
+        .send(upload_request(
+            "file",
+            "x.svg",
+            b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>",
+            Some(&login),
+        ))
+        .await;
+    assert_eq!((script.status, script.code()), (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_media"));
+
+    let fake = [&[0x89, b'P', b'N', b'G'][..], &[0u8; 200]].concat();
+    let broken = app.send(upload_request("file", "fake.png", &fake, Some(&login))).await;
+    assert_eq!((broken.status, broken.code()), (StatusCode::UNPROCESSABLE_ENTITY, "unreadable_media"));
+    assert!(broken.body["detail"].as_str().unwrap().contains("could not be read"));
+
+    let wrong_field = app.send(upload_request("attachment", "a.png", &png(8, 8), Some(&login))).await;
+    assert_eq!((wrong_field.status, wrong_field.code()), (StatusCode::BAD_REQUEST, "missing_file"));
+    let empty = app.send(upload_request("file", "empty.png", b"", Some(&login))).await;
+    assert_eq!((empty.status, empty.code()), (StatusCode::BAD_REQUEST, "missing_file"));
+
+    // This app accepts 64 KiB at most.
+    let too_big = app.send(upload_request("file", "big.webm", &webm(100 * 1024), Some(&login))).await;
+    assert_eq!((too_big.status, too_big.code()), (StatusCode::PAYLOAD_TOO_LARGE, "too_large"));
+    let far_too_big = app.send(upload_request("file", "huge.webm", &webm(3 * 1024 * 1024), Some(&login))).await;
+    assert_eq!(far_too_big.status, StatusCode::PAYLOAD_TOO_LARGE);
+
+    assert_eq!(files_in(&directory), Vec::<String>::new(), "no stored or temporary file survives a refusal");
+    assert_eq!(app.get("/api/admin/media", Some(&login)).await.body, json!([]));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[sqlx::test]
+async fn only_stored_names_are_ever_served(pool: PgPool) {
+    let (app, directory) = TestApp::with_uploads(pool).await;
+    std::fs::write(directory.join(".upload-0123456789abcdef"), b"partial").unwrap();
+    std::fs::write(directory.join("notes.txt"), b"private").unwrap();
+    std::fs::write(directory.parent().unwrap().join("portfolio-outside.webp"), b"outside").unwrap();
+
+    for uri in [
+        "/media/.upload-0123456789abcdef",
+        "/media/notes.txt",
+        "/media/..%2Fportfolio-outside.webp",
+        "/media/%2e%2e%2fportfolio-outside.webp",
+        "/media/0123456789abcdef.webp",
+        "/uploads/0123456789ABCDEF.webp",
+    ] {
+        let (status, _, body) = raw_get(&app, uri, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert!(body.is_empty(), "{uri}");
+    }
+    std::fs::remove_file(directory.parent().unwrap().join("portfolio-outside.webp")).unwrap();
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[sqlx::test]
+async fn media_in_use_cannot_be_deleted(pool: PgPool) {
+    let (app, directory) = TestApp::with_uploads(pool).await;
+    let login = app.login().await;
+    let media = app.send(upload_request("file", "hero.png", &png(64, 64), Some(&login))).await.body;
+    let (id, url) = (media["id"].as_str().unwrap().to_owned(), media["url"].as_str().unwrap().to_owned());
+
+    let mut project = project_body("stela");
+    project["heroMedia"] = json!(url);
+    let created = app.call(Method::POST, "/api/admin/projects", project, &login).await;
+    let project_id = created.body["id"].as_str().unwrap().to_owned();
+
+    let delete = || TestApp::request(Method::DELETE, &format!("/api/admin/media/{id}"), None, Some(&login));
+    let refused = app.send(delete()).await;
+    assert_eq!((refused.status, refused.code()), (StatusCode::CONFLICT, "media_in_use"));
+    assert_eq!(raw_get(&app, &url, None).await.0, StatusCode::OK, "the file is still there");
+
+    let mut without = project_body("stela");
+    without["heroMedia"] = Value::Null;
+    app.call(Method::PUT, &format!("/api/admin/projects/{project_id}"), without, &login).await;
+
+    assert_eq!(app.send(delete()).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(raw_get(&app, &url, None).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(files_in(&directory), Vec::<String>::new());
+    assert_eq!(app.send(delete()).await.status, StatusCode::NOT_FOUND);
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[sqlx::test]
+async fn files_already_on_disk_can_be_brought_into_the_library(pool: PgPool) {
+    let (app, directory) = TestApp::with_uploads(pool).await;
+    let login = app.login().await;
+
+    // What v1 leaves in its uploads volume, plus things that must be ignored.
+    let picture = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(40, 30, image::Rgb([200, 50, 30])));
+    picture.save_with_format(directory.join("aaaaaaaaaaaaaaaa.webp"), image::ImageFormat::WebP).unwrap();
+    std::fs::write(directory.join("bbbbbbbbbbbbbbbb.mp4"), webm(2048)).unwrap();
+    std::fs::write(directory.join("readme.txt"), b"ignored").unwrap();
+    std::fs::write(directory.join("cccccccccccccccc.webm"), b"").unwrap();
+
+    assert_eq!(portfolio_api::media::library::ingest(&app.pool, &directory).await.unwrap(), 2);
+    assert_eq!(
+        portfolio_api::media::library::ingest(&app.pool, &directory).await.unwrap(),
+        0,
+        "running it again adds nothing"
+    );
+
+    let list = app.get("/api/admin/media", Some(&login)).await.body;
+    let mut found: Vec<(String, String, Value)> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (m["fileName"].as_str().unwrap().to_owned(), m["kind"].as_str().unwrap().to_owned(), m["width"].clone())
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        found,
+        [
+            ("aaaaaaaaaaaaaaaa.webp".to_owned(), "image".to_owned(), json!(40)),
+            ("bbbbbbbbbbbbbbbb.mp4".to_owned(), "video".to_owned(), Value::Null),
+        ]
+    );
+    // v1's URL for the same file keeps working.
+    assert_eq!(raw_get(&app, "/uploads/aaaaaaaaaaaaaaaa.webp", None).await.0, StatusCode::OK);
+    std::fs::remove_dir_all(directory).unwrap();
 }

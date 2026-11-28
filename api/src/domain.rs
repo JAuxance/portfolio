@@ -426,6 +426,27 @@ pub struct Revision {
     pub created_at: DateTime<Utc>,
 }
 
+// ───────────────────────────── media ─────────────────────────────
+
+/// A file in the media library.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Media {
+    pub id: Uuid,
+    /// Where the file is served, e.g. `/media/0123456789abcdef.webp`.
+    pub url: String,
+    pub file_name: String,
+    /// `image` or `video`.
+    pub kind: String,
+    pub bytes: i64,
+    /// Pixel size; images only.
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    /// Name of the file as it was uploaded.
+    pub original_name: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
 /// A new order for a whole collection: every id, exactly once.
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
