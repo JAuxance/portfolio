@@ -7,6 +7,7 @@ A-to-Z rewrite of the portfolio, on branch `v2`. The v1 app (Next 15 + Prisma, a
 | Path | What |
 |---|---|
 | `web/` | v2 front end — Next.js 16 (App Router), React 19, Tailwind 4, own pnpm root |
+| `web/embedded/` | « Ça tourne »: what stands in for the native side of the owner's other programs, and the scripts that copy their interfaces |
 | `api/` | v2 back end — Rust: Axum + SQLx on PostgreSQL (schema `app`), OpenAPI via utoipa |
 | `studio/` | Offline media — ffmpeg, Remotion, Manim _(not started)_ |
 | `infra/` | `compose.dev.yml` (local Postgres); production compose and deploy scripts still to come |
@@ -19,6 +20,10 @@ pnpm dev --port 3200          # v1 dev uses 3000
 pnpm exec tsc --noEmit        # type-check
 pnpm build                    # production build
 node scripts/shot.mjs "http://localhost:3200/?tier=high" /tmp/shots "wait:3000,draw,shot:first"
+```
+
+```bash
+node embedded/sync.mjs                         # copy the other programs' interfaces into public/embedded/ (see below)
 ```
 
 `scripts/shot.mjs` drives headless Chromium (wait / draw / move / click / scroll / shot / fps) and prints console errors. Headless Chromium renders WebGL in software at ~10 fps, so pass `?tier=high` to bypass the hardware-GPU check, wait several seconds for simulations to settle, and do not judge timing or ink quantity from it — only layout and look.
@@ -59,6 +64,17 @@ cargo run -- media ingest                       # register files already in the 
 - Colours in shaders are written in sRGB and never converted, so a canvas matches the CSS tokens around it. Tokens live in `web/src/app/globals.css` (`@theme`) — one source, no JS copy.
 - Respect `prefers-reduced-motion`; no animation may hide content from users without JavaScript for longer than its own duration.
 - Copy shown on the site comes from the real content (v1 seed in `prisma/*.data.ts`, later the API). Do not invent biography, dates or project facts.
+
+## « Ça tourne » (`/ca-tourne`, the direction being prototyped)
+
+The site is the owner's own software, running: the page is **Balise**, his browser, and its tabs hold his other programs (Manager, its site getmanager.app, Inigmah) and pages about the rest (TaskFlow, Oberth). « Le plan » (time as a line) was dropped by the owner; do not bring it back. Not Stela.
+
+- A program's interface is the real one, unchanged. `web/embedded/<name>/shim.js` answers in memory what its native side (Rust: WebView2 or Tauri) would answer; `web/embedded/<name>/sync.mjs` copies the interface from the program's own repository into `web/public/embedded/<name>/` and adds the shim. Every edit a sync script makes to a copied file is an exact replacement that fails loudly when the source has changed.
+- **Those repositories are private and this one is public.** `web/public/embedded/` and `web/embedded/sources.json` (where each repository is on this machine) are gitignored. Never commit a program's interface here, and never paste its source into a shim beyond the data shapes it needs, unless the owner says so. A production build needs his decision on this.
+- A shim never reaches outside the site: no third-party request, nothing written to the visitor's machine. What needs the real program (vault, downloads, files, accounts) is hidden or answers with an empty state, never with made-up data. History, tasks and the like start empty and hold what the visitor does.
+- Balise's address bar tells the truth: a local program lives at `/ca-tourne/<name>`; an address outside the site gets a page that says so and links to it (`web/embedded/balise/pages/outside.html`).
+- Sentences written for the prototype (not the owner's) are marked as such in a comment at the top of the page that holds them. They are his to rewrite.
+- After changing a shim or a page under `web/embedded/`, run its `sync.mjs` again: the browser loads the copy in `public/embedded/`.
 
 ## Design rules
 

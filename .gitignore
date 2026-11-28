@@ -42,3 +42,8 @@ next-env.d.ts
 # Windows download metadata (copied over from NTFS) + local pnpm store
 *:Zone.Identifier
 .pnpm-store/
+
+# « Ça tourne » : interfaces of the owner's other programs, copied from their own
+# (private) repositories by web/embedded/sync.mjs. Never committed here.
+web/public/embedded/
+web/embedded/sources.json

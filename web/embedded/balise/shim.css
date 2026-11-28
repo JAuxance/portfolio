@@ -1,0 +1,43 @@
+/* Additions to Balise's interface when it runs in a web page (see shim.js).
+   Colours come from Balise's own tokens. */
+
+/* Where the real program places its page views: a frame per tab. First in the
+   body, so the panels, suggestions and menus of the interface draw over it. */
+#shim-pages {
+  position: fixed;
+  z-index: 0;
+  background: var(--field);
+}
+
+#shim-pages iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* Hidden, not removed: a program in a background tab keeps its layout and its state. */
+  visibility: hidden;
+}
+
+#shim-pages iframe[data-shown] {
+  visibility: visible;
+}
+
+/* These need the real program: the password vault, new profiles and private
+   windows, importing favourites from a file or from Firefox. */
+#open-vault,
+#profile-form,
+#open-private,
+#import-bar,
+.profile-edit,
+.menu-item[data-action='private'] {
+  display: none !important;
+}
+
+/* On a phone the bar has room for the address and little else. */
+@media (max-width: 600px) {
+  #layout,
+  #open-downloads {
+    display: none !important;
+  }
+}

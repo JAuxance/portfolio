@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Balise</title>
+  <link rel="stylesheet" href="page.css">
+  <script src="lang.js"></script>
+</head>
+<body>
+  <!-- Shown when a program's interface has not been copied into
+       web/public/embedded/ on this machine (see web/embedded/sync.mjs). -->
+  <main>
+    <h1 id="what"></h1>
+    <p class="lead" lang="fr">L’interface de ce programme n’a pas été copiée ici.</p>
+    <p class="lead" lang="en">This program’s interface has not been copied here.</p>
+    <p lang="fr">Elle vient de son propre dépôt. Dans <code>web/</code> : <code>node embedded/sync.mjs</code></p>
+    <p lang="en">It comes from its own repository. In <code>web/</code>: <code>node embedded/sync.mjs</code></p>
+  </main>
+  <script>
+    document.getElementById('what').textContent = new URLSearchParams(location.search).get('what') ?? '';
+  </script>
+</body>
+</html>
