@@ -8,6 +8,7 @@ pub mod profile;
 pub mod projects;
 pub mod references;
 pub mod research;
+pub mod security;
 pub mod trajectory;
 
 use crate::{
@@ -41,6 +42,7 @@ pub fn router(state: AppState) -> OpenApiRouter<AppState> {
         .merge(references::router())
         .merge(trajectory::router())
         .merge(book::router())
+        .merge(security::router())
         // One guard for the whole admin surface: a route cannot forget it.
         // `route_layer`, not `layer`: it must not wrap the fallback, or every
         // unknown path of the whole API would answer 401 instead of 404.

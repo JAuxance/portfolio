@@ -1388,6 +1388,225 @@
         }
       }
     },
+    "/api/admin/security/password": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Change the password. Every other session is signed out.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/sessions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sessions currently signed in, most recently used first.",
+        "operationId": "listSessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sign out one other session. To end the current one, sign out.",
+        "operationId": "revokeSession",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`current_session`: use sign-out instead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/totp/confirm": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Turn two-factor on, once the phone proves it holds the secret.",
+        "operationId": "confirmTotpSetup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Two-factor is now required to sign in"
+          },
+          "409": {
+            "description": "`totp_not_pending`: no enrolment in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The code is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/totp/disable": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Turn two-factor off. Needs a current code, so a stolen session alone cannot do it.",
+        "operationId": "disableTotp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Two-factor is off and the secret forgotten"
+          },
+          "409": {
+            "description": "`totp_not_enabled`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The code is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/security/totp/setup": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Start (or restart) two-factor enrolment: a fresh secret is stored but not\nenforced until it is confirmed with a code.",
+        "operationId": "beginTotpSetup",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetup"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`totp_already_enabled`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/session": {
       "get": {
         "tags": [
@@ -2568,6 +2787,22 @@
           }
         }
       },
+      "PasswordChange": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Problem": {
         "type": "object",
         "description": "Shape of every error response (documentation only; see [`ApiError`]).",
@@ -3205,6 +3440,44 @@
           }
         }
       },
+      "SessionEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "current",
+          "createdAt",
+          "lastSeenAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "Whether this is the session making the request."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "userAgent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "SessionInfo": {
         "type": "object",
         "description": "What the admin UI needs to know about the current session.",
@@ -3343,6 +3616,37 @@
           "planned",
           "goal"
         ]
+      },
+      "TotpCode": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six-digit code from the authenticator app."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TotpSetup": {
+        "type": "object",
+        "description": "What to enter in the authenticator app.",
+        "required": [
+          "secret",
+          "otpauthUri"
+        ],
+        "properties": {
+          "otpauthUri": {
+            "type": "string",
+            "description": "`otpauth://` URI to render as a QR code."
+          },
+          "secret": {
+            "type": "string",
+            "description": "Base32 secret, for manual entry."
+          }
+        }
       },
       "TrajectoryStation": {
         "type": "object",

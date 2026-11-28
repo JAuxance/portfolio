@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.admin_user SET totp_enabled = true, totp_last_step = $2, updated_at = now()\n         WHERE id = $1 AND NOT totp_enabled AND totp_secret IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3a36ed56ccf2b33922cd8fa83c7434a7668d3176f4666c2adcae5524e1e8e1d4"
+}

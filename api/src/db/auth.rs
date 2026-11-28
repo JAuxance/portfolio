@@ -126,3 +126,88 @@ pub async fn delete_session(pool: &PgPool, session_id: Uuid) -> sqlx::Result<()>
 pub async fn delete_expired_sessions(pool: &PgPool) -> sqlx::Result<u64> {
     Ok(sqlx::query!("DELETE FROM app.session WHERE expires_at <= now()").execute(pool).await?.rows_affected())
 }
+
+pub async fn find_user_by_id(pool: &PgPool, user_id: Uuid) -> sqlx::Result<Option<UserRow>> {
+    sqlx::query_as!(
+        UserRow,
+        "SELECT id, email, password_hash, totp_secret, totp_enabled, totp_last_step
+         FROM app.admin_user WHERE id = $1",
+        user_id
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+/// Stores a fresh, not yet enforced two-factor secret. Returns `false` when
+/// two-factor is already on (it must be turned off first).
+pub async fn begin_totp_enrolment(pool: &PgPool, user_id: Uuid, secret: &str) -> sqlx::Result<bool> {
+    let result = sqlx::query!(
+        "UPDATE app.admin_user SET totp_secret = $2, totp_last_step = NULL, updated_at = now()
+         WHERE id = $1 AND NOT totp_enabled",
+        user_id,
+        secret
+    )
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Turns two-factor on, recording the step of the code that proved possession.
+pub async fn enable_totp(pool: &PgPool, user_id: Uuid, step: i64) -> sqlx::Result<bool> {
+    let result = sqlx::query!(
+        "UPDATE app.admin_user SET totp_enabled = true, totp_last_step = $2, updated_at = now()
+         WHERE id = $1 AND NOT totp_enabled AND totp_secret IS NOT NULL",
+        user_id,
+        step
+    )
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Turns two-factor off and forgets the secret.
+pub async fn disable_totp(pool: &PgPool, user_id: Uuid) -> sqlx::Result<()> {
+    sqlx::query!(
+        "UPDATE app.admin_user SET totp_enabled = false, totp_secret = NULL, totp_last_step = NULL, updated_at = now()
+         WHERE id = $1",
+        user_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub struct SessionListRow {
+    pub id: Uuid,
+    pub user_agent: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub last_seen_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// A user's unexpired sessions, most recently used first.
+pub async fn list_sessions(pool: &PgPool, user_id: Uuid) -> sqlx::Result<Vec<SessionListRow>> {
+    sqlx::query_as!(
+        SessionListRow,
+        "SELECT id, user_agent, created_at, last_seen_at, expires_at
+         FROM app.session WHERE user_id = $1 AND expires_at > now() ORDER BY last_seen_at DESC",
+        user_id
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// Ends one of a user's sessions. Returns `false` when it is not theirs or does not exist.
+pub async fn delete_session_of(pool: &PgPool, user_id: Uuid, session_id: Uuid) -> sqlx::Result<bool> {
+    let result = sqlx::query!("DELETE FROM app.session WHERE id = $2 AND user_id = $1", user_id, session_id)
+        .execute(pool)
+        .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Ends every session of a user except `keep`. Returns how many were ended.
+pub async fn delete_other_sessions(pool: &PgPool, user_id: Uuid, keep: Uuid) -> sqlx::Result<u64> {
+    let result =
+        sqlx::query!("DELETE FROM app.session WHERE user_id = $1 AND id <> $2", user_id, keep).execute(pool).await?;
+    Ok(result.rows_affected())
+}

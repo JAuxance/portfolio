@@ -902,3 +902,111 @@ async fn chapters_keep_unique_slugs_and_a_reading_order(pool: PgPool) {
     assert_eq!(last["previous"]["slug"], "chapitre-4", "the draft in between is skipped");
     assert_eq!(last["next"], Value::Null);
 }
+
+// ───────────────────────────── account security ─────────────────────────────
+
+#[sqlx::test]
+async fn changing_the_password_needs_the_current_one_and_ends_other_sessions(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let here = app.login().await;
+    let elsewhere = app.login().await;
+    let change = |current: &str, new: &str| json!({ "currentPassword": current, "newPassword": new });
+    let url = "/api/admin/security/password";
+
+    let wrong = app.call(Method::PUT, url, change("not my password", "a brand new password"), &here).await;
+    assert_eq!(wrong.error_codes(), [("currentPassword".to_owned(), "incorrect".to_owned())]);
+    let short = app.call(Method::PUT, url, change(PASSWORD, "too short"), &here).await;
+    assert_eq!(short.error_codes(), [("newPassword".to_owned(), "too_short".to_owned())]);
+    // Nothing changed yet.
+    assert_eq!(app.get("/api/admin/session", Some(&elsewhere)).await.status, StatusCode::OK);
+
+    let changed = app.call(Method::PUT, url, change(PASSWORD, "a brand new password"), &here).await;
+    assert_eq!(changed.status, StatusCode::NO_CONTENT, "{:?}", changed.body);
+
+    assert_eq!(app.get("/api/admin/session", Some(&here)).await.status, StatusCode::OK, "this session survives");
+    assert_eq!(app.get("/api/admin/session", Some(&elsewhere)).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(app.try_login(json!({ "email": EMAIL, "password": PASSWORD })).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        app.try_login(json!({ "email": EMAIL, "password": "a brand new password" })).await.status,
+        StatusCode::OK
+    );
+}
+
+#[sqlx::test]
+async fn two_factor_is_enrolled_enforced_and_removed_with_codes(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let login = app.login().await;
+    let post = |path: &'static str, body: Value| app.call(Method::POST, path, body, &login);
+    let now = || chrono::Utc::now().timestamp() as u64;
+
+    // Nothing to confirm or disable before enrolment starts.
+    let early = post("/api/admin/security/totp/confirm", json!({ "code": "123456" })).await;
+    assert_eq!((early.status, early.code()), (StatusCode::CONFLICT, "totp_not_pending"));
+    let early = post("/api/admin/security/totp/disable", json!({ "code": "123456" })).await;
+    assert_eq!((early.status, early.code()), (StatusCode::CONFLICT, "totp_not_enabled"));
+
+    let setup = post("/api/admin/security/totp/setup", json!({})).await;
+    assert_eq!(setup.status, StatusCode::OK, "{:?}", setup.body);
+    let secret = setup.body["secret"].as_str().unwrap().to_owned();
+    let uri = setup.body["otpauthUri"].as_str().unwrap();
+    assert!(uri.starts_with("otpauth://totp/Auxance%20Studio%3Aadmin%40example.com?secret="), "{uri}");
+    assert!(uri.contains(&secret));
+
+    // Until confirmed, the secret is not enforced: signing in still needs no code.
+    assert_eq!(app.try_login(json!({ "email": EMAIL, "password": PASSWORD })).await.status, StatusCode::OK);
+
+    let wrong = post("/api/admin/security/totp/confirm", json!({ "code": "000000" })).await;
+    assert_eq!(wrong.error_codes(), [("code".to_owned(), "invalid".to_owned())]);
+
+    let step = totp::step_at(now());
+    let code = totp::code_at(&secret, step);
+    let confirmed = post("/api/admin/security/totp/confirm", json!({ "code": code })).await;
+    assert_eq!(confirmed.status, StatusCode::NO_CONTENT, "{:?}", confirmed.body);
+    assert_eq!(app.get("/api/admin/session", Some(&login)).await.body["totpEnabled"], true);
+
+    let again = post("/api/admin/security/totp/setup", json!({})).await;
+    assert_eq!((again.status, again.code()), (StatusCode::CONFLICT, "totp_already_enabled"));
+
+    // Signing in now needs a code, and the one that confirmed enrolment is spent.
+    assert_eq!(app.try_login(json!({ "email": EMAIL, "password": PASSWORD })).await.code(), "totp_required");
+    let spent = app.try_login(json!({ "email": EMAIL, "password": PASSWORD, "code": code })).await;
+    assert_eq!(spent.code(), "totp_invalid");
+
+    // Turning it off needs a fresh code too (the next step is inside the accepted drift).
+    let stale = post("/api/admin/security/totp/disable", json!({ "code": code })).await;
+    assert_eq!(stale.error_codes(), [("code".to_owned(), "invalid".to_owned())]);
+    let fresh = totp::code_at(&secret, step + 1);
+    let disabled = post("/api/admin/security/totp/disable", json!({ "code": fresh })).await;
+    assert_eq!(disabled.status, StatusCode::NO_CONTENT, "{:?}", disabled.body);
+
+    assert_eq!(app.try_login(json!({ "email": EMAIL, "password": PASSWORD })).await.status, StatusCode::OK);
+    let secret_left: Option<String> =
+        sqlx::query_scalar("SELECT totp_secret FROM app.admin_user").fetch_one(&app.pool).await.unwrap();
+    assert_eq!(secret_left, None, "the secret is forgotten");
+}
+
+#[sqlx::test]
+async fn sessions_are_listed_and_other_ones_can_be_ended(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let here = app.login().await;
+    let elsewhere = app.login().await;
+
+    let list = app.get("/api/admin/security/sessions", Some(&here)).await.body;
+    let sessions = list.as_array().unwrap();
+    assert_eq!(sessions.len(), 2);
+    let current: Vec<&Value> = sessions.iter().filter(|s| s["current"] == true).collect();
+    assert_eq!(current.len(), 1);
+    let other = sessions.iter().find(|s| s["current"] == false).unwrap()["id"].as_str().unwrap().to_owned();
+    let mine = current[0]["id"].as_str().unwrap().to_owned();
+
+    let delete =
+        |id: &str| TestApp::request(Method::DELETE, &format!("/api/admin/security/sessions/{id}"), None, Some(&here));
+    let own = app.send(delete(&mine)).await;
+    assert_eq!((own.status, own.code()), (StatusCode::CONFLICT, "current_session"));
+    assert_eq!(app.send(delete("00000000-0000-0000-0000-000000000000")).await.status, StatusCode::NOT_FOUND);
+
+    assert_eq!(app.send(delete(&other)).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(app.get("/api/admin/session", Some(&elsewhere)).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(app.get("/api/admin/session", Some(&here)).await.status, StatusCode::OK);
+    assert_eq!(app.get("/api/admin/security/sessions", Some(&here)).await.body.as_array().unwrap().len(), 1);
+}
