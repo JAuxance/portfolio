@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.book SET slug = $2, title = $3, subtitle = $4, description = $5, language = $6,\n                        status = $7, target_words = $8, published = $9, updated_at = now()\n                 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b67cf395a5b9e75c85a0834985e206aff4695ce2bd26d1946702cecdedc8a38"
+}

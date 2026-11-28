@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM app.chapter_revision WHERE chapter_id = $1 AND source = 'editor' AND version <= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "23777e652af996836ca7ef0fa85cd48334174218585092f7623f083a81e93cf4"
+}

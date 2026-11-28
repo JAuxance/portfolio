@@ -36,6 +36,7 @@ fn prepare(mut input: ProfileInput) -> ApiResult<ProfileInput> {
 #[utoipa::path(
     get,
     path = "/api/admin/profile",
+    operation_id = "getProfile",
     tag = "admin",
     responses((status = 200, body = Profile), (status = 404, description = "No profile yet", body = ProblemSchema))
 )]
@@ -47,6 +48,7 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<Profile>> {
 #[utoipa::path(
     put,
     path = "/api/admin/profile",
+    operation_id = "saveProfile",
     tag = "admin",
     request_body = ProfileInput,
     responses((status = 200, body = Profile), (status = 422, body = ProblemSchema))

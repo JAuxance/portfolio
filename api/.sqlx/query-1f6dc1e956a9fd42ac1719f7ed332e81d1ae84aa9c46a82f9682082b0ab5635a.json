@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.now_item SET label = $2, title_en = $3, title_fr = $4, body_en = $5, body_fr = $6,\n                stack = $7, published = $8, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1f6dc1e956a9fd42ac1719f7ed332e81d1ae84aa9c46a82f9682082b0ab5635a"
+}

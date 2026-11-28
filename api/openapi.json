@@ -9,13 +9,653 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/admin/book": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The book with every chapter, drafts included.",
+        "operationId": "getBook",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOverview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create the book, or replace its details.",
+        "operationId": "saveBook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Book"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/book/chapters": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Add an empty draft chapter at the end of the book.",
+        "operationId": "createChapter",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No book yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/book/chapters/order": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Set the reading order. The body must list every chapter id exactly once.",
+        "operationId": "reorderChapters",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reordered"
+          },
+          "409": {
+            "description": "`order_mismatch`: the list changed since it was loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/book/chapters/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getChapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Chapter id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Save a chapter. The body is sanitised and its words counted; a change of\ntitle or body is kept as a new revision.",
+        "operationId": "updateChapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Chapter id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`version_conflict`: the chapter changed since it was loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "deleteChapter",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Chapter id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted, with its revisions"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/book/chapters/{id}/revisions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saved versions of a chapter, newest first, without their bodies.",
+        "operationId": "listChapterRevisions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Chapter id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/book/chapters/{id}/revisions/{version}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getChapterRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Chapter id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "description": "Revision number",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/book/chapters/{id}/revisions/{version}/restore": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Bring a saved version back. Nothing is overwritten: the restored text\nbecomes a new revision on top of the current one.",
+        "operationId": "restoreChapterRevision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Chapter id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "description": "Revision number",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chapter"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/now-items": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Every \"now\" item, published or not, in display order.",
+        "operationId": "listNowItems",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NowItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a \"now\" item; it is added at the end of the list.",
+        "operationId": "createNowItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NowItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/now-items/order": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Set the display order. The body must list every id exactly once.",
+        "operationId": "reorderNowItems",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reordered"
+          },
+          "409": {
+            "description": "`order_mismatch`: the list changed since it was loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/now-items/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getNowItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replace a \"now\" item.",
+        "operationId": "updateNowItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NowItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "deleteNowItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Item id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/profile": {
       "get": {
         "tags": [
           "admin"
         ],
         "summary": "The profile as stored.",
-        "operationId": "get",
+        "operationId": "getProfile",
         "responses": {
           "200": {
             "content": {
@@ -43,7 +683,7 @@
           "admin"
         ],
         "summary": "Create or replace the profile.",
-        "operationId": "put",
+        "operationId": "saveProfile",
         "requestBody": {
           "content": {
             "application/json": {
@@ -82,7 +722,7 @@
           "admin"
         ],
         "summary": "Every project, published or not, in display order.",
-        "operationId": "list",
+        "operationId": "listProjects",
         "responses": {
           "200": {
             "content": {
@@ -103,7 +743,7 @@
           "admin"
         ],
         "summary": "Create a project; it is added at the end of the list.",
-        "operationId": "create",
+        "operationId": "createProject",
         "requestBody": {
           "content": {
             "application/json": {
@@ -142,7 +782,7 @@
           "admin"
         ],
         "summary": "Set the display order. The body must list every project id exactly once.",
-        "operationId": "reorder",
+        "operationId": "reorderProjects",
         "requestBody": {
           "content": {
             "application/json": {
@@ -175,7 +815,7 @@
         "tags": [
           "admin"
         ],
-        "operationId": "get",
+        "operationId": "getProject",
         "parameters": [
           {
             "name": "id",
@@ -214,7 +854,7 @@
           "admin"
         ],
         "summary": "Replace a project. Featuring it un-features the previous one.",
-        "operationId": "update",
+        "operationId": "updateProject",
         "parameters": [
           {
             "name": "id",
@@ -271,12 +911,460 @@
         "tags": [
           "admin"
         ],
-        "operationId": "delete",
+        "operationId": "deleteProject",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "description": "Project id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/references": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Every reference, published or not, in display order.",
+        "operationId": "listReferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reference"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a reference; it is added at the end of the list.",
+        "operationId": "createReference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reference"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/references/order": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Set the display order. The body must list every id exactly once.",
+        "operationId": "reorderReferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reordered"
+          },
+          "409": {
+            "description": "`order_mismatch`: the list changed since it was loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/references/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getReference",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Reference id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reference"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replace a reference.",
+        "operationId": "updateReference",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Reference id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReferenceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reference"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "deleteReference",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Reference id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/research-topics": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Every research topic, published or not, in display order.",
+        "operationId": "listResearchTopics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResearchTopic"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a research topic; it is added at the end of the list.",
+        "operationId": "createResearchTopic",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchTopicInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/research-topics/order": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Set the display order. The body must list every id exactly once.",
+        "operationId": "reorderResearchTopics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reordered"
+          },
+          "409": {
+            "description": "`order_mismatch`: the list changed since it was loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/research-topics/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getResearchTopic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Topic id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replace a research topic.",
+        "operationId": "updateResearchTopic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Topic id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchTopicInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "deleteResearchTopic",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Topic id",
             "required": true,
             "schema": {
               "type": "string",
@@ -306,7 +1394,7 @@
           "admin"
         ],
         "summary": "The current session: who is signed in, and the CSRF token to send on writes.",
-        "operationId": "session",
+        "operationId": "getSession",
         "responses": {
           "200": {
             "content": {
@@ -318,6 +1406,230 @@
             }
           },
           "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/trajectory": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The whole trajectory, in order.",
+        "operationId": "listTrajectoryStations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrajectoryStation"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Create a trajectory station; it is added at the end of the list.",
+        "operationId": "createTrajectoryStation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrajectoryStationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajectoryStation"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/trajectory/order": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Set the display order. The body must list every id exactly once.",
+        "operationId": "reorderTrajectoryStations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reordered"
+          },
+          "409": {
+            "description": "`order_mismatch`: the list changed since it was loaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/trajectory/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getTrajectoryStation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Station id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajectoryStation"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replace a trajectory station.",
+        "operationId": "updateTrajectoryStation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Station id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrajectoryStationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajectoryStation"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "deleteTrajectoryStation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Station id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -403,6 +1715,76 @@
           },
           "403": {
             "description": "`origin_not_allowed` or `csrf_token_invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/book": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "The published book with its published chapters.",
+        "operationId": "book",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookOverview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No published book",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/book/chapters/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "One published chapter, with links to the previous and next ones.",
+        "operationId": "chapter",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Chapter slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterPage"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -507,6 +1889,46 @@
         }
       }
     },
+    "/api/public/site": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Everything the home page shows: profile, projects, \"now\", research,\ntrajectory and the book's progress.",
+        "operationId": "site",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/public/sitemap": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Slugs and modification dates of every content-driven public page.",
+        "operationId": "sitemap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sitemap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -546,6 +1968,395 @@
           },
           "primary": {
             "type": "string"
+          }
+        }
+      },
+      "Book": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "language",
+          "status",
+          "targetWords",
+          "published",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Locale",
+            "description": "Language the book is written in."
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookStatus"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetWords": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Word-count goal; 0 means no goal."
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BookInput": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "language",
+          "status",
+          "targetWords",
+          "published"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "$ref": "#/components/schemas/Locale"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "slug": {
+            "type": "string",
+            "description": "Slugified on save; falls back to \"mon-livre\" when nothing usable is left."
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookStatus"
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targetWords": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BookOverview": {
+        "type": "object",
+        "description": "The book with a table of contents and its progress figures.",
+        "required": [
+          "book",
+          "chapters",
+          "publishedChapters",
+          "totalWords"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/Book"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterSummary"
+            }
+          },
+          "publishedChapters": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalWords": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Words written across every chapter, drafts included."
+          }
+        }
+      },
+      "BookStatus": {
+        "type": "string",
+        "description": "Where the book stands.",
+        "enum": [
+          "writing",
+          "paused",
+          "complete"
+        ]
+      },
+      "BookSummary": {
+        "type": "object",
+        "description": "The book's progress, for the home page.",
+        "required": [
+          "book",
+          "publishedChapters",
+          "totalWords"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/Book"
+          },
+          "publishedChapters": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalWords": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Chapter": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "contentHtml",
+          "status",
+          "position",
+          "wordCount",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "contentHtml": {
+            "type": "string",
+            "description": "Sanitised HTML."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChapterStatus"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ChapterInput": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "contentHtml",
+          "status"
+        ],
+        "properties": {
+          "baseVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The `version` the editor loaded. When given and stale, the save is\nrefused with `version_conflict` instead of overwriting newer work."
+          },
+          "contentHtml": {
+            "type": "string",
+            "description": "HTML from the editor; it is sanitised before being stored."
+          },
+          "slug": {
+            "type": "string",
+            "description": "Slugified on save; falls back to \"chapitre-N\"."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChapterStatus"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChapterLink": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ChapterPage": {
+        "type": "object",
+        "description": "A chapter to read, with its neighbours among the published chapters.",
+        "required": [
+          "book",
+          "chapter"
+        ],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/Book"
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/Chapter"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ChapterStatus": {
+        "type": "string",
+        "description": "Editorial state of a chapter. Only `published` chapters are public.",
+        "enum": [
+          "draft",
+          "review",
+          "published"
+        ]
+      },
+      "ChapterSummary": {
+        "type": "object",
+        "description": "A chapter without its body: enough for tables of contents.",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "status",
+          "position",
+          "wordCount",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChapterStatus"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Increases every time the title or the body changes."
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -664,6 +2475,77 @@
           },
           "password": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NowItem": {
+        "type": "object",
+        "description": "One line of \"what I am doing right now\".",
+        "required": [
+          "id",
+          "label",
+          "title",
+          "body",
+          "stack",
+          "position",
+          "published",
+          "updatedAt"
+        ],
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Free-form status shown next to the title, e.g. \"BUILDING\"."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "stack": {
+            "type": "string",
+            "description": "Short stack line, e.g. \"Flask · PostgreSQL · Docker\". May be empty."
+          },
+          "title": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NowItemInput": {
+        "type": "object",
+        "required": [
+          "label",
+          "title",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "label": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "stack": {
+            "type": "string"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Localized"
           }
         },
         "additionalProperties": false
@@ -1111,6 +2993,52 @@
           "essay"
         ]
       },
+      "Reference": {
+        "type": "object",
+        "description": "A bibliographic reference, as one formatted citation.",
+        "required": [
+          "id",
+          "citation",
+          "position",
+          "published",
+          "updatedAt"
+        ],
+        "properties": {
+          "citation": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReferenceInput": {
+        "type": "object",
+        "required": [
+          "citation"
+        ],
+        "properties": {
+          "citation": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "Reorder": {
         "type": "object",
         "description": "A new order for a whole collection: every id, exactly once.",
@@ -1127,6 +3055,155 @@
           }
         },
         "additionalProperties": false
+      },
+      "Research": {
+        "type": "object",
+        "required": [
+          "topics",
+          "references"
+        ],
+        "properties": {
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            }
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResearchTopic"
+            }
+          }
+        }
+      },
+      "ResearchTopic": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "title",
+          "body",
+          "position",
+          "published",
+          "updatedAt"
+        ],
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "Display number, e.g. \"01\"."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResearchTopicInput": {
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "number": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "title": {
+            "$ref": "#/components/schemas/Localized"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Revision": {
+        "type": "object",
+        "required": [
+          "version",
+          "title",
+          "contentHtml",
+          "wordCount",
+          "source",
+          "createdAt"
+        ],
+        "properties": {
+          "contentHtml": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RevisionSummary": {
+        "type": "object",
+        "description": "A saved version of a chapter, without its body.",
+        "required": [
+          "version",
+          "title",
+          "wordCount",
+          "source",
+          "createdAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "`editor`, or `legacy_import` for the untouched v1 original."
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wordCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "SessionInfo": {
         "type": "object",
@@ -1153,6 +3230,183 @@
             "type": "boolean"
           }
         }
+      },
+      "Site": {
+        "type": "object",
+        "description": "Everything the home page shows, in one response.",
+        "required": [
+          "projects",
+          "now",
+          "research",
+          "trajectory"
+        ],
+        "properties": {
+          "book": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BookSummary",
+                "description": "`null` unless the book is published."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "now": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NowItem"
+            }
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Profile",
+                "description": "`null` until the profile has been filled in."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            }
+          },
+          "research": {
+            "$ref": "#/components/schemas/Research"
+          },
+          "trajectory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrajectoryStation"
+            }
+          }
+        }
+      },
+      "Sitemap": {
+        "type": "object",
+        "description": "Every public page that depends on content.",
+        "required": [
+          "projects",
+          "chapters"
+        ],
+        "properties": {
+          "book": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SitemapEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitemapEntry"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SitemapEntry"
+            }
+          }
+        }
+      },
+      "SitemapEntry": {
+        "type": "object",
+        "required": [
+          "slug",
+          "updatedAt"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StationState": {
+        "type": "string",
+        "description": "State of a step on the trajectory.",
+        "enum": [
+          "past",
+          "current",
+          "planned",
+          "goal"
+        ]
+      },
+      "TrajectoryStation": {
+        "type": "object",
+        "description": "One step of the path, from past schooling to the long-term goal.",
+        "required": [
+          "id",
+          "year",
+          "institution",
+          "objective",
+          "state",
+          "position",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "institution": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StationState"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "year": {
+            "type": "string",
+            "description": "Free-form period, e.g. \"2025 — 2026\" or \"~2033 →\"."
+          }
+        }
+      },
+      "TrajectoryStationInput": {
+        "type": "object",
+        "required": [
+          "year",
+          "institution",
+          "objective",
+          "state"
+        ],
+        "properties": {
+          "institution": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/Localized"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StationState"
+          },
+          "year": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },

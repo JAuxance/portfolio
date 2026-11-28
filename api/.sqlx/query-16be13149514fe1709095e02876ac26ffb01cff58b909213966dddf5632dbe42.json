@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, label, title_en, title_fr, body_en, body_fr, stack, position, published, updated_at\n         FROM app.now_item WHERE published OR $1 ORDER BY position, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "title_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "title_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "body_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "body_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "body_fr",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "body_fr"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "stack",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "stack"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "published",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "published"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "app.now_item",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "16be13149514fe1709095e02876ac26ffb01cff58b909213966dddf5632dbe42"
+}

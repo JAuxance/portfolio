@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.trajectory_station SET year = $2, institution_en = $3, institution_fr = $4,\n                objective_en = $5, objective_fr = $6, state = $7, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "94f9fddf9c463fd528cbbbfff80958e0d1c2df7c3e5cc26080ffced8b747821f"
+}

@@ -84,6 +84,16 @@ text_enum!(
     Locale { En => "en", Fr => "fr" }
 );
 
+text_enum!(
+    /// Where the book stands.
+    BookStatus { Writing => "writing", Paused => "paused", Complete => "complete" }
+);
+
+text_enum!(
+    /// Editorial state of a chapter. Only `published` chapters are public.
+    ChapterStatus { Draft => "draft", Review => "review", Published => "published" }
+);
+
 // ───────────────────────────── profile ─────────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -208,6 +218,212 @@ pub struct ProjectInput {
 
 fn yes() -> bool {
     true
+}
+
+// ───────────────────────────── now ─────────────────────────────
+
+/// One line of "what I am doing right now".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct NowItem {
+    pub id: Uuid,
+    /// Free-form status shown next to the title, e.g. "BUILDING".
+    pub label: String,
+    pub title: Localized,
+    pub body: Localized,
+    /// Short stack line, e.g. "Flask · PostgreSQL · Docker". May be empty.
+    pub stack: String,
+    pub position: i32,
+    pub published: bool,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NowItemInput {
+    pub label: String,
+    pub title: Localized,
+    pub body: Localized,
+    #[serde(default)]
+    pub stack: String,
+    #[serde(default = "yes")]
+    pub published: bool,
+}
+
+// ───────────────────────────── research ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ResearchTopic {
+    pub id: Uuid,
+    /// Display number, e.g. "01".
+    pub number: String,
+    pub title: Localized,
+    pub body: Localized,
+    pub position: i32,
+    pub published: bool,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ResearchTopicInput {
+    pub number: String,
+    pub title: Localized,
+    pub body: Localized,
+    #[serde(default = "yes")]
+    pub published: bool,
+}
+
+/// A bibliographic reference, as one formatted citation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Reference {
+    pub id: Uuid,
+    pub citation: String,
+    pub position: i32,
+    pub published: bool,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ReferenceInput {
+    pub citation: String,
+    #[serde(default = "yes")]
+    pub published: bool,
+}
+
+// ───────────────────────────── trajectory ─────────────────────────────
+
+/// One step of the path, from past schooling to the long-term goal.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TrajectoryStation {
+    pub id: Uuid,
+    /// Free-form period, e.g. "2025 — 2026" or "~2033 →".
+    pub year: String,
+    pub institution: Localized,
+    pub objective: Localized,
+    pub state: StationState,
+    pub position: i32,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TrajectoryStationInput {
+    pub year: String,
+    pub institution: Localized,
+    pub objective: Localized,
+    pub state: StationState,
+}
+
+// ───────────────────────────── book ─────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Book {
+    pub id: Uuid,
+    pub slug: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub description: Option<String>,
+    /// Language the book is written in.
+    pub language: Locale,
+    pub status: BookStatus,
+    /// Word-count goal; 0 means no goal.
+    pub target_words: i32,
+    pub published: bool,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BookInput {
+    /// Slugified on save; falls back to "mon-livre" when nothing usable is left.
+    pub slug: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub description: Option<String>,
+    pub language: Locale,
+    pub status: BookStatus,
+    pub target_words: i32,
+    pub published: bool,
+}
+
+/// A chapter without its body: enough for tables of contents.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterSummary {
+    pub id: Uuid,
+    pub slug: String,
+    pub title: String,
+    pub summary: Option<String>,
+    pub status: ChapterStatus,
+    pub position: i32,
+    pub word_count: i32,
+    pub published_at: Option<DateTime<Utc>>,
+    /// Increases every time the title or the body changes.
+    pub version: i32,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Chapter {
+    pub id: Uuid,
+    pub slug: String,
+    pub title: String,
+    pub summary: Option<String>,
+    /// Sanitised HTML.
+    pub content_html: String,
+    pub status: ChapterStatus,
+    pub position: i32,
+    pub word_count: i32,
+    pub published_at: Option<DateTime<Utc>>,
+    pub version: i32,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChapterInput {
+    /// Slugified on save; falls back to "chapitre-N".
+    pub slug: String,
+    pub title: String,
+    pub summary: Option<String>,
+    /// HTML from the editor; it is sanitised before being stored.
+    pub content_html: String,
+    pub status: ChapterStatus,
+    /// The `version` the editor loaded. When given and stale, the save is
+    /// refused with `version_conflict` instead of overwriting newer work.
+    #[serde(default)]
+    pub base_version: Option<i32>,
+}
+
+/// A saved version of a chapter, without its body.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RevisionSummary {
+    pub version: i32,
+    pub title: String,
+    pub word_count: i32,
+    /// `editor`, or `legacy_import` for the untouched v1 original.
+    pub source: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Revision {
+    pub version: i32,
+    pub title: String,
+    pub content_html: String,
+    pub word_count: i32,
+    pub source: String,
+    pub created_at: DateTime<Utc>,
 }
 
 /// A new order for a whole collection: every id, exactly once.

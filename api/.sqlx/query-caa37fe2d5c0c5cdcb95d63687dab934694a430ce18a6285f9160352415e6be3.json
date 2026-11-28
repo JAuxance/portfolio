@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.chapter SET slug = $2, title = $3, summary = $4, content_html = $5, word_count = $6,\n                status = $7, published_at = $8, version = $9, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Text",
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "caa37fe2d5c0c5cdcb95d63687dab934694a430ce18a6285f9160352415e6be3"
+}

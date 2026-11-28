@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE app.reference t SET position = o.ordinal::int - 1\n         FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ordinal) WHERE t.id = o.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05e4550440e1a5664cebdb45ed7453be79f096cf71cb3c3743ecd4037b857d91"
+}

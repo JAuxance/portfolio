@@ -5,8 +5,12 @@
 //! `search_path`, and never touches `public`, where v1's tables live.
 
 pub mod auth;
+pub mod book;
+pub mod now;
 pub mod profile;
 pub mod projects;
+pub mod research;
+pub mod trajectory;
 
 use sqlx::{PgPool, migrate::Migrator, postgres::PgPoolOptions};
 use std::time::Duration;
@@ -28,6 +32,21 @@ pub fn connect_lazy(database_url: &str) -> anyhow::Result<PgPool> {
 /// Name of the constraint a database error violated, if that is what it is.
 pub fn violated_constraint(error: &sqlx::Error) -> Option<&str> {
     error.as_database_error().and_then(|e| e.constraint())
+}
+
+/// Which rows a read may return.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    /// Only published rows: what visitors see.
+    Published,
+    /// Everything: what the admin sees.
+    All,
+}
+
+impl Visibility {
+    pub(crate) fn include_unpublished(self) -> bool {
+        self == Visibility::All
+    }
 }
 
 /// Outcome of replacing the order of a collection.

@@ -1,5 +1,6 @@
 //! Projects ("work").
 
+pub use super::Visibility;
 use super::{ReorderOutcome, same_ids};
 use crate::domain::{
     ArchitectureLayer, Decision, Lesson, Localized, OptLocalized, Project, ProjectInput, ProjectStatus,
@@ -66,21 +67,6 @@ impl From<ProjectRow> for Project {
             created_at: row.created_at,
             updated_at: row.updated_at,
         }
-    }
-}
-
-/// Which rows a read may return.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Visibility {
-    /// Only published rows: what visitors see.
-    Published,
-    /// Everything: what the admin sees.
-    All,
-}
-
-impl Visibility {
-    fn include_unpublished(self) -> bool {
-        self == Visibility::All
     }
 }
 

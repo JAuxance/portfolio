@@ -2,8 +2,13 @@
 //! [`require_admin`](crate::auth::session::require_admin): a live session, and
 //! for writes an allowed origin and the session's CSRF token.
 
+pub mod book;
+pub mod now;
 pub mod profile;
 pub mod projects;
+pub mod references;
+pub mod research;
+pub mod trajectory;
 
 use crate::{
     auth::session::{AdminSession, require_admin},
@@ -18,6 +23,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 #[utoipa::path(
     get,
     path = "/api/admin/session",
+    operation_id = "getSession",
     tag = "admin",
     responses((status = 200, body = SessionInfo), (status = 401, body = ProblemSchema))
 )]
@@ -30,6 +36,11 @@ pub fn router(state: AppState) -> OpenApiRouter<AppState> {
         .routes(routes!(session))
         .merge(profile::router())
         .merge(projects::router())
+        .merge(now::router())
+        .merge(research::router())
+        .merge(references::router())
+        .merge(trajectory::router())
+        .merge(book::router())
         // One guard for the whole admin surface: a route cannot forget it.
         // `route_layer`, not `layer`: it must not wrap the fallback, or every
         // unknown path of the whole API would answer 401 instead of 404.

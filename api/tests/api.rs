@@ -554,3 +554,351 @@ async fn projects_are_reordered_updated_and_deleted(pool: PgPool) {
     assert_eq!(gone.status, StatusCode::NOT_FOUND);
     assert_eq!(order(&app.get("/api/public/projects", None).await.body), ["a-renamed", "b"]);
 }
+
+// ───────────────────────────── simple collections ─────────────────────────────
+
+fn now_body(title: &str) -> Value {
+    json!({
+        "label": " BUILDING ",
+        "title": { "en": title, "fr": format!("{title} (fr)") },
+        "body": { "en": "Body.", "fr": "Corps." },
+        "stack": " Flask · PostgreSQL "
+    })
+}
+
+fn topic_body(title: &str) -> Value {
+    json!({ "number": "01", "title": { "en": title, "fr": format!("{title} (fr)") }, "body": { "en": "Body.", "fr": "Corps." } })
+}
+
+fn reference_body(citation: &str) -> Value {
+    json!({ "citation": citation })
+}
+
+fn station_body(title: &str) -> Value {
+    json!({
+        "year": "2026",
+        "institution": { "en": title, "fr": format!("{title} (fr)") },
+        "objective": { "en": "Objective.", "fr": "Objectif." },
+        "state": "current"
+    })
+}
+
+/// Field that names an entry in each collection's JSON, to read lists back.
+fn label_of(entry: &Value) -> String {
+    for path in ["/title/en", "/institution/en", "/citation"] {
+        if let Some(text) = entry.pointer(path).and_then(Value::as_str) {
+            return text.to_owned();
+        }
+    }
+    panic!("no label in {entry}");
+}
+
+/// A collection under test: its admin path, a body builder, and the JSON
+/// pointer of one required field.
+type Collection = (&'static str, fn(&str) -> Value, &'static str);
+
+#[sqlx::test]
+async fn every_simple_collection_supports_the_same_operations(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let login = app.login().await;
+    let collections: [Collection; 4] = [
+        ("/api/admin/now-items", now_body, "/title/fr"),
+        ("/api/admin/research-topics", topic_body, "/body/en"),
+        ("/api/admin/references", reference_body, "/citation"),
+        ("/api/admin/trajectory", station_body, "/objective/fr"),
+    ];
+
+    for (base, body, required_field) in collections {
+        assert_eq!(app.get(base, None).await.status, StatusCode::UNAUTHORIZED, "{base}");
+
+        let mut ids = Vec::new();
+        for (index, name) in ["first", "second", "third"].into_iter().enumerate() {
+            let created = app.call(Method::POST, base, body(name), &login).await;
+            assert_eq!(created.status, StatusCode::CREATED, "{base}: {:?}", created.body);
+            assert_eq!(created.body["position"], index, "{base}: appended at the end");
+            ids.push(created.body["id"].as_str().unwrap().to_owned());
+        }
+        let names = |list: &Value| -> Vec<String> { list.as_array().unwrap().iter().map(label_of).collect() };
+        assert_eq!(names(&app.get(base, Some(&login)).await.body), ["first", "second", "third"], "{base}");
+
+        // Every field is required, in both languages.
+        let mut invalid = body("invalid");
+        *invalid.pointer_mut(required_field).unwrap() = json!("  ");
+        let reply = app.call(Method::POST, base, invalid, &login).await;
+        assert_eq!((reply.status, reply.code()), (StatusCode::UNPROCESSABLE_ENTITY, "validation_failed"), "{base}");
+        let expected_path = required_field.trim_start_matches('/').replace('/', ".");
+        assert_eq!(reply.error_codes(), [(expected_path, "required".to_owned())], "{base}");
+
+        let updated = app.call(Method::PUT, &format!("{base}/{}", ids[1]), body("renamed"), &login).await;
+        assert_eq!(updated.status, StatusCode::OK, "{base}: {:?}", updated.body);
+        assert_eq!(label_of(&updated.body), "renamed");
+        assert_eq!(updated.body["position"], 1, "{base}: an update keeps the position");
+        assert_eq!(app.get(&format!("{base}/{}", ids[1]), Some(&login)).await.body, updated.body);
+
+        let order = json!({ "ids": [ids[2], ids[1], ids[0]] });
+        assert_eq!(app.call(Method::PUT, &format!("{base}/order"), order, &login).await.status, StatusCode::NO_CONTENT);
+        assert_eq!(names(&app.get(base, Some(&login)).await.body), ["third", "renamed", "first"], "{base}");
+
+        let partial = app.call(Method::PUT, &format!("{base}/order"), json!({ "ids": [ids[0]] }), &login).await;
+        assert_eq!((partial.status, partial.code()), (StatusCode::CONFLICT, "order_mismatch"), "{base}");
+
+        let delete = |id: &str| TestApp::request(Method::DELETE, &format!("{base}/{id}"), None, Some(&login));
+        assert_eq!(app.send(delete(&ids[0])).await.status, StatusCode::NO_CONTENT, "{base}");
+        assert_eq!(app.send(delete(&ids[0])).await.status, StatusCode::NOT_FOUND, "{base}");
+        assert_eq!(names(&app.get(base, Some(&login)).await.body), ["third", "renamed"], "{base}");
+    }
+
+    // Text is trimmed on the way in.
+    let item = app.call(Method::POST, "/api/admin/now-items", now_body("trim"), &login).await;
+    assert_eq!(item.body["label"], "BUILDING");
+    assert_eq!(item.body["stack"], "Flask · PostgreSQL");
+    assert_eq!(item.body["published"], true);
+}
+
+#[sqlx::test]
+async fn the_site_aggregate_only_carries_published_content(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let login = app.login().await;
+
+    let empty = app.get("/api/public/site", None).await;
+    assert_eq!(empty.status, StatusCode::OK);
+    assert_eq!(empty.body["profile"], Value::Null);
+    assert_eq!(empty.body["book"], Value::Null);
+    assert_eq!(empty.body["projects"], json!([]));
+
+    app.call(Method::PUT, "/api/admin/profile", profile_body(), &login).await;
+    let draft = |mut body: Value| {
+        body["published"] = json!(false);
+        body
+    };
+    app.call(Method::POST, "/api/admin/projects", project_body("shown"), &login).await;
+    app.call(Method::POST, "/api/admin/projects", draft(project_body("hidden")), &login).await;
+    app.call(Method::POST, "/api/admin/now-items", now_body("shown"), &login).await;
+    app.call(Method::POST, "/api/admin/now-items", draft(now_body("hidden")), &login).await;
+    app.call(Method::POST, "/api/admin/research-topics", topic_body("shown"), &login).await;
+    app.call(Method::POST, "/api/admin/research-topics", draft(topic_body("hidden")), &login).await;
+    app.call(Method::POST, "/api/admin/references", reference_body("shown"), &login).await;
+    app.call(Method::POST, "/api/admin/references", draft(reference_body("hidden")), &login).await;
+    app.call(Method::POST, "/api/admin/trajectory", station_body("Holberton"), &login).await;
+
+    let site = app.get("/api/public/site", None).await.body;
+    assert_eq!(site["profile"]["handle"], "Auxance");
+    let labels = |list: &Value| -> Vec<String> { list.as_array().unwrap().iter().map(label_of).collect() };
+    assert_eq!(site["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(site["projects"][0]["slug"], "shown");
+    assert_eq!(labels(&site["now"]), ["shown"]);
+    assert_eq!(labels(&site["research"]["topics"]), ["shown"]);
+    assert_eq!(labels(&site["research"]["references"]), ["shown"]);
+    assert_eq!(labels(&site["trajectory"]), ["Holberton"]);
+    assert_eq!(site["trajectory"][0]["state"], "current");
+
+    let sitemap = app.get("/api/public/sitemap", None).await.body;
+    assert_eq!(sitemap["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(sitemap["projects"][0]["slug"], "shown");
+    assert_eq!(sitemap["book"], Value::Null);
+    assert_eq!(sitemap["chapters"], json!([]));
+}
+
+// ───────────────────────────── book ─────────────────────────────
+
+fn book_body(published: bool) -> Value {
+    json!({
+        "slug": "  Mon Livre, l'été ! ",
+        "title": " Un livre ",
+        "subtitle": "  ",
+        "description": "Ce que j'ai fini par comprendre.",
+        "language": "fr",
+        "status": "writing",
+        "targetWords": 50000,
+        "published": published
+    })
+}
+
+fn chapter_body(slug: &str, title: &str, html: &str, status: &str) -> Value {
+    json!({ "slug": slug, "title": title, "summary": null, "contentHtml": html, "status": status })
+}
+
+#[sqlx::test]
+async fn the_book_is_created_validated_and_hidden_until_published(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let login = app.login().await;
+
+    assert_eq!(app.get("/api/admin/book", Some(&login)).await.status, StatusCode::NOT_FOUND);
+    let no_book = app.send(TestApp::request(Method::POST, "/api/admin/book/chapters", None, Some(&login))).await;
+    assert_eq!(no_book.status, StatusCode::NOT_FOUND);
+
+    let mut invalid = book_body(false);
+    invalid["title"] = json!(" ");
+    invalid["targetWords"] = json!(-1);
+    let reply = app.call(Method::PUT, "/api/admin/book", invalid, &login).await;
+    let paths: Vec<String> = reply.error_codes().into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, ["title", "targetWords"]);
+
+    let saved = app.call(Method::PUT, "/api/admin/book", book_body(false), &login).await;
+    assert_eq!(saved.status, StatusCode::OK, "{:?}", saved.body);
+    assert_eq!(saved.body["slug"], "mon-livre-l-ete", "the slug is derived, accents folded");
+    assert_eq!(saved.body["title"], "Un livre");
+    assert_eq!(saved.body["subtitle"], Value::Null);
+
+    assert_eq!(app.get("/api/public/book", None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(app.get("/api/public/site", None).await.body["book"], Value::Null);
+
+    // Saving again updates the same book rather than adding one.
+    let published = app.call(Method::PUT, "/api/admin/book", book_body(true), &login).await;
+    assert_eq!(published.body["id"], saved.body["id"]);
+    let public = app.get("/api/public/book", None).await;
+    assert_eq!(public.status, StatusCode::OK);
+    assert_eq!(public.body["chapters"], json!([]));
+    assert_eq!(public.body["totalWords"], 0);
+    assert_eq!(app.get("/api/public/site", None).await.body["book"]["book"]["slug"], "mon-livre-l-ete");
+}
+
+#[sqlx::test]
+async fn chapters_are_sanitised_counted_versioned_and_published(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let login = app.login().await;
+    app.call(Method::PUT, "/api/admin/book", book_body(true), &login).await;
+
+    let created = app.send(TestApp::request(Method::POST, "/api/admin/book/chapters", None, Some(&login))).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+    let chapter = &created.body;
+    assert_eq!((chapter["title"].as_str(), chapter["slug"].as_str()), (Some("Chapitre 1"), Some("chapitre-1")));
+    assert_eq!((chapter["status"].as_str(), chapter["version"].as_i64()), (Some("draft"), Some(1)));
+    let id = chapter["id"].as_str().unwrap().to_owned();
+    let url = format!("/api/admin/book/chapters/{id}");
+
+    // A draft is saved: markup is sanitised, words are counted, a revision is kept.
+    let html = "<h2>Début</h2><p onclick=\"x()\">L'encre et l'eau.</p><script>alert(1)</script>";
+    let draft = app.call(Method::PUT, &url, chapter_body("Le Début !", " Le début ", html, "draft"), &login).await;
+    assert_eq!(draft.status, StatusCode::OK, "{:?}", draft.body);
+    assert_eq!(draft.body["slug"], "le-debut");
+    assert_eq!(draft.body["title"], "Le début");
+    assert_eq!(draft.body["contentHtml"], "<h2>Début</h2><p>L'encre et l'eau.</p>");
+    assert_eq!(draft.body["wordCount"], 4);
+    assert_eq!(draft.body["version"], 2);
+    assert_eq!(draft.body["publishedAt"], Value::Null);
+
+    // Drafts are invisible to visitors, but their words count toward the total.
+    assert_eq!(app.get("/api/public/book/chapters/le-debut", None).await.status, StatusCode::NOT_FOUND);
+    let overview = app.get("/api/public/book", None).await.body;
+    assert_eq!((overview["chapters"].as_array().unwrap().len(), overview["totalWords"].as_i64()), (0, Some(4)));
+
+    // Publishing stamps the date; the text did not change, so neither does the version.
+    let published = app.call(Method::PUT, &url, chapter_body("le-debut", "Le début", html, "published"), &login).await;
+    assert_eq!(published.body["version"], 2);
+    let published_at = published.body["publishedAt"].as_str().expect("a publication date").to_owned();
+    let page = app.get("/api/public/book/chapters/le-debut", None).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert_eq!(page.body["chapter"]["contentHtml"], "<h2>Début</h2><p>L'encre et l'eau.</p>");
+    assert_eq!(page.body["book"]["slug"], "mon-livre-l-ete");
+    assert_eq!(app.get("/api/public/book", None).await.body["publishedChapters"], 1);
+    assert_eq!(app.get("/api/public/sitemap", None).await.body["chapters"][0]["slug"], "le-debut");
+
+    // Editing a published chapter keeps its original publication date.
+    let edited_html = "<p>Une suite, plus longue cette fois.</p>";
+    let edited =
+        app.call(Method::PUT, &url, chapter_body("le-debut", "Le début", edited_html, "published"), &login).await;
+    assert_eq!(edited.body["version"], 3);
+    assert_eq!(edited.body["publishedAt"], published_at.as_str());
+    assert_eq!(edited.body["wordCount"], 6);
+
+    // A stale editor is refused instead of overwriting newer work.
+    let mut stale = chapter_body("le-debut", "Le début", "<p>Écrasement.</p>", "published");
+    stale["baseVersion"] = json!(2);
+    let conflict = app.call(Method::PUT, &url, stale.clone(), &login).await;
+    assert_eq!((conflict.status, conflict.code()), (StatusCode::CONFLICT, "version_conflict"));
+    stale["baseVersion"] = json!(3);
+    assert_eq!(app.call(Method::PUT, &url, stale, &login).await.body["version"], 4);
+
+    // Sending it back to review unpublishes it.
+    let review =
+        app.call(Method::PUT, &url, chapter_body("le-debut", "Le début", "<p>Écrasement.</p>", "review"), &login).await;
+    assert_eq!(review.body["publishedAt"], Value::Null);
+    assert_eq!(app.get("/api/public/book/chapters/le-debut", None).await.status, StatusCode::NOT_FOUND);
+
+    // Revisions: every text change is kept, newest first, and can be brought back.
+    let revisions = app.get(&format!("{url}/revisions"), Some(&login)).await.body;
+    let versions: Vec<i64> = revisions.as_array().unwrap().iter().map(|r| r["version"].as_i64().unwrap()).collect();
+    assert_eq!(versions, [4, 3, 2]);
+    let second = app.get(&format!("{url}/revisions/2"), Some(&login)).await.body;
+    assert_eq!(second["contentHtml"], "<h2>Début</h2><p>L'encre et l'eau.</p>");
+    assert_eq!(app.get(&format!("{url}/revisions/99"), Some(&login)).await.status, StatusCode::NOT_FOUND);
+
+    let restored =
+        app.send(TestApp::request(Method::POST, &format!("{url}/revisions/2/restore"), None, Some(&login))).await;
+    assert_eq!(restored.status, StatusCode::OK, "{:?}", restored.body);
+    assert_eq!(restored.body["contentHtml"], "<h2>Début</h2><p>L'encre et l'eau.</p>");
+    assert_eq!(restored.body["version"], 5, "restoring adds a version; nothing is overwritten");
+    assert_eq!(restored.body["status"], "review", "restoring text does not change the status");
+
+    // Validation.
+    let reply = app.call(Method::PUT, &url, chapter_body("x", "  ", "<p>x</p>", "draft"), &login).await;
+    assert_eq!(reply.error_codes(), [("title".to_owned(), "required".to_owned())]);
+
+    // Deleting a chapter takes its revisions with it.
+    assert_eq!(
+        app.send(TestApp::request(Method::DELETE, &url, None, Some(&login))).await.status,
+        StatusCode::NO_CONTENT
+    );
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM app.chapter_revision").fetch_one(&app.pool).await.unwrap();
+    assert_eq!(left, 0);
+}
+
+#[sqlx::test]
+async fn chapters_keep_unique_slugs_and_a_reading_order(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let login = app.login().await;
+    app.call(Method::PUT, "/api/admin/book", book_body(true), &login).await;
+
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let created = app.send(TestApp::request(Method::POST, "/api/admin/book/chapters", None, Some(&login))).await;
+        ids.push(created.body["id"].as_str().unwrap().to_owned());
+    }
+    let slugs = |list: &Value| -> Vec<String> {
+        list.as_array().unwrap().iter().map(|c| c["slug"].as_str().unwrap().to_owned()).collect()
+    };
+    let admin = app.get("/api/admin/book", Some(&login)).await.body;
+    assert_eq!(slugs(&admin["chapters"]), ["chapitre-1", "chapitre-2", "chapitre-3"]);
+
+    // A slug already used in the book is refused.
+    let url = |id: &str| format!("/api/admin/book/chapters/{id}");
+    let taken = app.call(Method::PUT, &url(&ids[1]), chapter_body("chapitre-1", "Deux", "", "draft"), &login).await;
+    assert_eq!(taken.error_codes(), [("slug".to_owned(), "taken".to_owned())]);
+
+    // An empty slug falls back to the chapter's place in the book.
+    let fallback = app.call(Method::PUT, &url(&ids[1]), chapter_body(" !! ", "Deux", "", "draft"), &login).await;
+    assert_eq!(fallback.body["slug"], "chapitre-2");
+
+    // After a deletion, a new chapter still gets a free slug.
+    app.send(TestApp::request(Method::DELETE, &url(&ids[0]), None, Some(&login))).await;
+    let fresh = app.send(TestApp::request(Method::POST, "/api/admin/book/chapters", None, Some(&login))).await;
+    assert_eq!(fresh.body["slug"], "chapitre-4", "chapitre-3 is taken, so the number moves on");
+    let fresh_id = fresh.body["id"].as_str().unwrap().to_owned();
+
+    let order = json!({ "ids": [fresh_id, ids[2], ids[1]] });
+    assert_eq!(
+        app.call(Method::PUT, "/api/admin/book/chapters/order", order, &login).await.status,
+        StatusCode::NO_CONTENT
+    );
+    let admin = app.get("/api/admin/book", Some(&login)).await.body;
+    assert_eq!(slugs(&admin["chapters"]), ["chapitre-4", "chapitre-3", "chapitre-2"]);
+
+    let mismatch = app.call(Method::PUT, "/api/admin/book/chapters/order", json!({ "ids": [ids[2]] }), &login).await;
+    assert_eq!((mismatch.status, mismatch.code()), (StatusCode::CONFLICT, "order_mismatch"));
+
+    // Neighbours on a public chapter page only count published chapters.
+    for id in [&fresh_id, &ids[1]] {
+        let current = app.get(&url(id), Some(&login)).await.body;
+        let body = chapter_body(
+            current["slug"].as_str().unwrap(),
+            current["title"].as_str().unwrap(),
+            "<p>Texte.</p>",
+            "published",
+        );
+        assert_eq!(app.call(Method::PUT, &url(id), body, &login).await.status, StatusCode::OK);
+    }
+    let last = app.get("/api/public/book/chapters/chapitre-2", None).await.body;
+    assert_eq!(last["previous"]["slug"], "chapitre-4", "the draft in between is skipped");
+    assert_eq!(last["next"], Value::Null);
+}

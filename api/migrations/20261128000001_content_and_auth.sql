@@ -124,7 +124,8 @@ CREATE TABLE app.book (
     description  text,
     language     text NOT NULL DEFAULT 'fr' CHECK (language IN ('en', 'fr')),
     status       text NOT NULL DEFAULT 'writing' CHECK (status IN ('writing', 'paused', 'complete')),
-    target_words integer NOT NULL DEFAULT 50000 CHECK (target_words > 0),
+    -- 0 means "no target" (v1 allowed it, and the site then hides the progress bar).
+    target_words integer NOT NULL DEFAULT 50000 CHECK (target_words >= 0),
     published    boolean NOT NULL DEFAULT false,
     created_at   timestamptz NOT NULL DEFAULT now(),
     updated_at   timestamptz NOT NULL DEFAULT now()

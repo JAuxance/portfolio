@@ -75,7 +75,13 @@ fn explain(error: sqlx::Error) -> ApiError {
 }
 
 /// Every project, published or not, in display order.
-#[utoipa::path(get, path = "/api/admin/projects", tag = "admin", responses((status = 200, body = Vec<Project>)))]
+#[utoipa::path(
+    get,
+    path = "/api/admin/projects",
+    operation_id = "listProjects",
+    tag = "admin",
+    responses((status = 200, body = Vec<Project>))
+)]
 pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<Project>>> {
     Ok(Json(db::projects::list(&state.pool, Visibility::All).await?))
 }
@@ -84,6 +90,7 @@ pub async fn list(State(state): State<AppState>) -> ApiResult<Json<Vec<Project>>
 #[utoipa::path(
     post,
     path = "/api/admin/projects",
+    operation_id = "createProject",
     tag = "admin",
     request_body = ProjectInput,
     responses((status = 201, body = Project), (status = 422, body = ProblemSchema))
@@ -101,6 +108,7 @@ pub async fn create(
 #[utoipa::path(
     get,
     path = "/api/admin/projects/{id}",
+    operation_id = "getProject",
     tag = "admin",
     params(("id" = Uuid, Path, description = "Project id")),
     responses((status = 200, body = Project), (status = 404, body = ProblemSchema))
@@ -113,6 +121,7 @@ pub async fn get(State(state): State<AppState>, Path(id): Path<Uuid>) -> ApiResu
 #[utoipa::path(
     put,
     path = "/api/admin/projects/{id}",
+    operation_id = "updateProject",
     tag = "admin",
     params(("id" = Uuid, Path, description = "Project id")),
     request_body = ProjectInput,
@@ -133,6 +142,7 @@ pub async fn update(
 #[utoipa::path(
     delete,
     path = "/api/admin/projects/{id}",
+    operation_id = "deleteProject",
     tag = "admin",
     params(("id" = Uuid, Path, description = "Project id")),
     responses((status = 204, description = "Deleted"), (status = 404, body = ProblemSchema))
@@ -145,6 +155,7 @@ pub async fn delete(State(state): State<AppState>, Path(id): Path<Uuid>) -> ApiR
 #[utoipa::path(
     put,
     path = "/api/admin/projects/order",
+    operation_id = "reorderProjects",
     tag = "admin",
     request_body = Reorder,
     responses(
