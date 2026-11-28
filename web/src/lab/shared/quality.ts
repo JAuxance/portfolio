@@ -47,16 +47,3 @@ export function useTier(): Tier | null {
   }, []);
   return tier;
 }
-
-/** Marks <html> so the page background matches the active universe. */
-export function useUniverse(name: 'encre' | 'latent' | 'lab') {
-  useEffect(() => {
-    const root = document.documentElement;
-    const previous = root.dataset.universe;
-    root.dataset.universe = name;
-    return () => {
-      if (previous) root.dataset.universe = previous;
-      else delete root.dataset.universe;
-    };
-  }, [name]);
-}

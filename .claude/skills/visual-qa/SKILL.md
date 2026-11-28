@@ -16,10 +16,10 @@ Type-checking says nothing about how a page looks. After a visual change, captur
 Actions are comma-separated and run in order: `wait:<ms>`, `draw` (sweeps the mouse across the page), `move:<x>:<y>`, `click:<x>:<y>`, `scroll:<px>`, `shot:<name>`, `fps`. The script prints console errors and page errors at the end — an empty tail means none.
 
 ```bash
-node scripts/shot.mjs "http://localhost:3200/lab/encre?tier=high" "$OUT" \
-  "wait:3000,shot:hero,draw,wait:500,shot:drawn,scroll:1000,wait:2500,shot:work"
-node scripts/shot.mjs "http://localhost:3200/lab/latent?tier=medium" "$OUT" --mobile \
-  "wait:9000,shot:name,scroll:1013,wait:6000,shot:network"
+node scripts/shot.mjs "http://localhost:3200/?tier=high" "$OUT" \
+  "wait:3000,shot:first,draw,wait:500,shot:after-input,scroll:1000,wait:2500,shot:further"
+node scripts/shot.mjs "http://localhost:3200/?tier=medium" "$OUT" --mobile \
+  "wait:6000,shot:phone"
 ```
 
 ## What to cover
@@ -35,4 +35,5 @@ node scripts/shot.mjs "http://localhost:3200/lab/latent?tier=medium" "$OUT" --mo
 - Headless Chromium renders WebGL in software, at about 10 frames per second. Simulations run in slow motion: wait several seconds before a shot, and expect more ink or less-settled particles than a real GPU shows. Judge composition, legibility, colour and overlap — not speed or quantity.
 - A click that does nothing usually means another element sits on top of the target; a positioned section later in the DOM covers an absolutely positioned header.
 - Check text over moving backgrounds at its worst moment (ink under copy, bright particles under labels), not only at rest.
+- Compare what you see with the "Design rules" in `CLAUDE.md`: a screenshot that could belong to any other site is a failed one, however clean.
 - Final sign-off on motion needs a real browser on real hardware: say so when only headless captures were made.

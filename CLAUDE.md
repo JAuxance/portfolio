@@ -18,7 +18,7 @@ A-to-Z rewrite of the portfolio, on branch `v2`. The v1 app (Next 15 + Prisma, a
 pnpm dev --port 3200          # v1 dev uses 3000
 pnpm exec tsc --noEmit        # type-check
 pnpm build                    # production build
-node scripts/shot.mjs "http://localhost:3200/lab/encre?tier=high" /tmp/shots "wait:3000,draw,shot:hero"
+node scripts/shot.mjs "http://localhost:3200/?tier=high" /tmp/shots "wait:3000,draw,shot:first"
 ```
 
 `scripts/shot.mjs` drives headless Chromium (wait / draw / move / click / scroll / shot / fps) and prints console errors. Headless Chromium renders WebGL in software at ~10 fps, so pass `?tier=high` to bypass the hardware-GPU check, wait several seconds for simulations to settle, and do not judge timing or ink quantity from it — only layout and look.
@@ -56,10 +56,26 @@ cargo run -- media ingest                       # register files already in the 
 - **Quality tiers** (`web/src/lab/shared/quality.ts`): `high` = full simulation, `medium` = phones / weak GPUs, `low` = reduced motion, software GPU or data saver → static fallback. Every WebGL feature needs all three. `?tier=` forces one.
 - **Engines own their canvas.** A WebGL engine creates its `<canvas>`, appends it to the container it is given, and removes it in `dispose()`. Never hand a React-rendered canvas to a renderer that calls `forceContextLoss()`: React re-runs effects in development and the second run would get a dead context.
 - **Hero text is HTML**, server-rendered; the canvas is decoration behind it. Nothing essential lives only in WebGL.
-- **Ink sample (`/lab/encre`)**: display type uses `.ink-text` (`mix-blend-mode: difference`), which only works if no ancestor creates a stacking context between the text and the fixed canvas — no `transform`, `opacity < 1`, `filter`, `z-index` or `position: fixed/sticky` on ancestors. Animate the `.ink-text` element itself or its children. Small text is plain ink colour and carries `data-resist` so the engine keeps the paper clean under it.
 - Colours in shaders are written in sRGB and never converted, so a canvas matches the CSS tokens around it. Tokens live in `web/src/app/globals.css` (`@theme`) — one source, no JS copy.
 - Respect `prefers-reduced-motion`; no animation may hide content from users without JavaScript for longer than its own duration.
 - Copy shown on the site comes from the real content (v1 seed in `prisma/*.data.ts`, later the API). Do not invent biography, dates or project facts.
+
+## Design rules
+
+Two full art-direction samples were rejected by the owner as generic ("vu et revu", "AI slop"). The site must be an **experience**: something the visitor does and remembers, grounded in the owner's own world — not a hero / work / timeline / contact page with an effect behind it.
+
+Before building any UI, read Anthropic's `frontend-design` skill (`anthropics/claude-plugins-official`, `plugins/frontend-design/skills/frontend-design/SKILL.md`) and follow its two passes: write the design plan (palette, type, layout, principles), check every choice against the defaults below, revise, then build and critique from screenshots. Prototype the core interaction and show it before building pages around it.
+
+These are defaults, not choices. None of them goes in without a reason specific to this site:
+
+- A cream background with a display serif and a red or terracotta accent; a near-black background with one acid-green or vermilion accent; `#0B0B0B`-style tinted blacks.
+- Tracked-out ALL-CAPS labels, a monospace face for small labels, an eyebrow above every heading, `WORD — fragment` labels, meta strings joined with ` · `.
+- Numbering (`01 / 05`, 一 二 三) on things that are not a sequence.
+- `→` appended to links and buttons; one italic or coloured word in a headline.
+- Fade-and-slide-up on each section, a hover transition on every card, split-letter headline reveals.
+- Pills for tags, HUD corner brackets, scanlines, glitch effects, fake coordinates or scores.
+- A canvas effect (particles, fluid) used as wallpaper behind ordinary content.
+- Invented copy. Headings, numbers and labels come from the real content, or the owner writes them.
 
 ## Working agreements
 
