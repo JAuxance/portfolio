@@ -18,8 +18,13 @@ npm-debug.log*
 .idea/
 .DS_Store
 
-# local agent runtime state
-.claude/
+# local agent runtime state (project skills are shared)
+.claude/*
+!.claude/skills/
+
+# visual checks
+test-results/
+playwright-report/
 
 # typescript
 *.tsbuildinfo

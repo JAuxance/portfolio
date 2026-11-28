@@ -1,0 +1,211 @@
+@import 'tailwindcss';
+@import 'lenis/dist/lenis.css';
+
+/* Design tokens. Two candidate art directions live side by side while the
+   samples are being compared; the one that is not chosen gets removed. */
+@theme {
+  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', monospace;
+
+  /* A — Encre & Cinabre */
+  --color-paper: #f3efe6;
+  --color-paper-deep: #e7e0d2;
+  --color-ink: #0e0e0c;
+  --color-ink-soft: #5b574e;
+  --color-cinnabar: #e0321c;
+  /* Text painted with mix-blend-mode: difference so it reads as ink on paper
+     and flips to paper wherever real ink flows underneath (paper − ink). */
+  --color-ink-diff: #e5e1da;
+
+  /* B — Espace latent */
+  --color-void: #050507;
+  --color-star: #ededed;
+  --color-dim: #7f838c;
+  --color-phosphor: #7cffb2;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[data-universe='latent'] {
+  background: var(--color-void);
+  color: var(--color-star);
+  color-scheme: dark;
+}
+
+html[data-universe='lab'] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--color-cinnabar);
+  color: var(--color-paper);
+}
+
+html[data-universe='latent'] ::selection {
+  background: var(--color-phosphor);
+  color: var(--color-void);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* ───────────────────────── shared utilities ───────────────────────── */
+
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Ink-on-paper text that inverts over flowing ink (see --color-ink-diff). */
+@utility ink-text {
+  color: var(--color-ink-diff);
+  mix-blend-mode: difference;
+}
+
+/* A character rising out of a clipped slot. The padding (cancelled by the
+   negative margin) leaves room for italic overhangs and descenders. */
+@utility char-mask {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.08em 0.06em 0.2em;
+  margin: -0.08em -0.06em -0.2em;
+  vertical-align: bottom;
+}
+
+@utility char-rise {
+  display: inline-block;
+  animation: char-rise 1100ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--rise-start, 0ms) + var(--i, 0) * 46ms);
+}
+
+@keyframes char-rise {
+  from {
+    transform: translateY(118%) rotate(4deg);
+  }
+  to {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+/* ───────────────────────── A — ink ───────────────────────── */
+
+/* Media revealed by four ink blots that spread until they cover the frame.
+   --b1…--b4 go from 0 to 100 (driven from JavaScript). */
+.ink-blots {
+  --b1: 0;
+  --b2: 0;
+  --b3: 0;
+  --b4: 0;
+  mask-image:
+    radial-gradient(circle at 24% 34%, #000 calc(var(--b1) * 1% - 0.7%), transparent calc(var(--b1) * 1%)),
+    radial-gradient(circle at 74% 20%, #000 calc(var(--b2) * 1% - 0.7%), transparent calc(var(--b2) * 1%)),
+    radial-gradient(circle at 60% 80%, #000 calc(var(--b3) * 1% - 0.7%), transparent calc(var(--b3) * 1%)),
+    radial-gradient(circle at 10% 86%, #000 calc(var(--b4) * 1% - 0.7%), transparent calc(var(--b4) * 1%));
+}
+
+/* Static paper for the low tier (reduced motion, no GPU): same palette, a
+   couple of dried ink washes, nothing moving. */
+.encre-static {
+  background:
+    radial-gradient(60% 46% at 72% 58%, rgb(14 14 12 / 0.16), transparent 70%),
+    radial-gradient(34% 30% at 22% 30%, rgb(14 14 12 / 0.09), transparent 72%),
+    radial-gradient(9% 8% at 84% 22%, rgb(224 50 28 / 0.5), transparent 70%),
+    var(--color-paper);
+}
+
+/* ───────────────────────── B — latent space ───────────────────────── */
+
+/* On phones the text sits over the particle field: a soft dark halo keeps it readable. */
+.latent-scrim {
+  position: relative;
+}
+
+@media (max-width: 767px) {
+  .latent-scrim::before {
+    content: '';
+    position: absolute;
+    inset: -2.5rem -1.5rem;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgb(5 5 7 / 0.9), rgb(5 5 7 / 0.7) 70%, transparent);
+    pointer-events: none;
+  }
+}
+
+/* Static star field for the low tier (reduced motion, no GPU). */
+.latent-static {
+  background:
+    radial-gradient(1px 1px at 12% 18%, rgb(237 237 237 / 0.8), transparent 60%),
+    radial-gradient(1px 1px at 78% 32%, rgb(124 255 178 / 0.8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 42% 74%, rgb(237 237 237 / 0.7), transparent 60%),
+    radial-gradient(1px 1px at 88% 82%, rgb(237 237 237 / 0.6), transparent 60%),
+    radial-gradient(rgb(237 237 237 / 0.16) 1px, transparent 1.4px) 0 0 / 34px 34px,
+    radial-gradient(60% 50% at 70% 40%, rgb(124 255 178 / 0.07), transparent 70%),
+    var(--color-void);
+}
+
+/* ───────────────────────── hanzi stroke order ───────────────────────── */
+
+.hanzi-stroke {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1.5;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+
+.hanzi[data-play='true'] .hanzi-stroke {
+  animation: hanzi-draw var(--stroke-duration, 420ms) var(--ease-in-out-quart) forwards;
+  animation-delay: calc(var(--stroke-start, 0ms) + var(--i) * var(--stroke-gap, 260ms));
+}
+
+@keyframes hanzi-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* ───────────────────────── reduced motion ───────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .hanzi-stroke {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
