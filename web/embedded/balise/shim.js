@@ -281,6 +281,15 @@
     if (icon?.href && icon.href !== tab.iconUrl) setIcon(tab, icon.href);
     page.addEventListener('click', (event) => follow(tab, event));
     tint(page);
+    // A program renames its page as the visitor moves through it; the tab follows.
+    const name = page.querySelector('title');
+    if (name && entry.url && !entry.keepTitle) {
+      new MutationObserver(() => {
+        if (tab.frame !== frame || current(tab) !== entry || !page.title || page.title === tab.title) return;
+        tab.title = page.title;
+        push();
+      }).observe(name, { childList: true, characterData: true, subtree: true });
+    }
     silence(tab);
     if (entry.shown) remember(entry.url, tab.title || entry.key);
     push();
@@ -505,6 +514,10 @@
 
     addEventListener('resize', place);
     if (framed) {
+      // The framing page asks where things stand once it is ready to listen.
+      addEventListener('message', (event) => {
+        if (event.origin === location.origin && event.source === window.parent && event.data?.to === 'balise') tell();
+      });
       window.parent.document.addEventListener('fullscreenchange', () => {
         model.fullscreen = Boolean(window.parent.document.fullscreenElement);
         model.fullscreenHint = model.fullscreen;

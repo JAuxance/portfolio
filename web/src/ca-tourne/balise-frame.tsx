@@ -49,6 +49,8 @@ export function BaliseFrame({
       if (path !== location.pathname) window.history.replaceState(null, '', path + location.search);
     }
     window.addEventListener('message', onMessage);
+    // Balise may have started before this listener existed: ask where it stands.
+    frame.current?.contentWindow?.postMessage({ to: 'balise' }, location.origin);
     return () => window.removeEventListener('message', onMessage);
   }, [base, fallbackTitle]);
 
