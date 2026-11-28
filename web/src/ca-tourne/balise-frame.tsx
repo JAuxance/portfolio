@@ -37,12 +37,21 @@ export function BaliseFrame({
   });
 
   useEffect(() => {
+    // The title is the open tab's. Next owns the <title> element and may write
+    // its own text back when it renders again: this puts the tab's title back.
+    let wanted: string | null = null;
+    const keepTitle = new MutationObserver(() => {
+      if (wanted !== null && document.title !== wanted) document.title = wanted;
+    });
+    keepTitle.observe(document.head, { childList: true, characterData: true, subtree: true });
+
     function onMessage(event: MessageEvent) {
       const element = frame.current;
       if (!element || event.origin !== location.origin || event.source !== element.contentWindow) return;
       if (!isFromBalise(event.data)) return;
       const { key, title } = event.data;
-      document.title = title || fallbackTitle;
+      wanted = title || fallbackTitle;
+      document.title = wanted;
       // A tab without a place on this site (a new tab, an outside address) leaves the address alone.
       if (key === null) return;
       const path = key === '' ? base : `${base}/${encodeURIComponent(key)}`;
@@ -51,7 +60,10 @@ export function BaliseFrame({
     window.addEventListener('message', onMessage);
     // Balise may have started before this listener existed: ask where it stands.
     frame.current?.contentWindow?.postMessage({ to: 'balise' }, location.origin);
-    return () => window.removeEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      keepTitle.disconnect();
+    };
   }, [base, fallbackTitle]);
 
   return (
