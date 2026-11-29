@@ -155,10 +155,12 @@ body {
 
 /* ───────────────────────── reduced motion ───────────────────────── */
 
+/* Not on the home page (`.site`): its owner chose to give everyone its motion, whatever their
+   system asks (see `quiet` in src/site/programs-live.tsx). Every other page follows the setting. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not(:has(.site)) *,
+  html:not(:has(.site)) *::before,
+  html:not(:has(.site)) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -307,10 +307,8 @@
   font-size: 0.875rem;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .stage-bar {
-    animation: bar-in 0.5s var(--ease-out-expo) backwards;
-  }
+.stage-bar {
+  animation: bar-in 0.5s var(--ease-out-expo) backwards;
 }
 
 @keyframes bar-in {

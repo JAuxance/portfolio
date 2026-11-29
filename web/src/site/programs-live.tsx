@@ -103,13 +103,16 @@ function useAwake() {
 }
 
 /*
- * « Quiet »: the visitor's system asks for less motion. He still gets the windows form (the
- * owner's choice, 2026-11-29: that setting is common, and the calm form hid the whole idea of the
- * site from those visitors), but nothing in it moves by itself: no opening, no drops, no smooth
- * scrolling, no leaning words, no particle field, no programs taking turns. What moves does so
- * because he moves: the blob is where the pointer is, a plate opens as far as he has scrolled.
+ * « Quiet »: the form in which nothing moves by itself (no opening, drops, smooth scrolling,
+ * leaning words, particle field or programs taking turns). It was given to visitors whose system
+ * asks for less motion (`prefers-reduced-motion`), for one deployment. The owner then chose to
+ * ignore that setting on this page (2026-11-29, option « 2 » of three put to him: many people
+ * switch Windows' animations off for speed, not because motion troubles them, and they were
+ * getting a lesser site without having asked). So everyone gets the full page, and this is off.
+ * It is one switch, kept so that a « reduce the animations » control can turn it on one day:
+ * every place that would hold back motion asks it.
  */
-const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const quiet = () => false;
 
 /** The pointer, for the blobs. One listener for the page. */
 const pointer = { x: 0, y: 0, seen: false, bound: false, down: false, downAt: 0, held: 0 };
@@ -497,7 +500,12 @@ export function Hero({ name, programs, still, children }: { name: string; progra
     let engine: ParticleEngine | null = null;
     const fromCanvas = field === 'none' ? null : field.fromCanvas;
     try {
-      if (field !== 'none') engine = new field.Engine(box, detectTier() === 'high' ? 'high' : 'medium', {
+      // The full field on a desk, the lighter one on a phone or a weak GPU. `detectTier` says « low »
+      // for a system that asks for less motion, which this page no longer follows: a desk is a desk.
+      const tier = detectTier();
+      const desk = !matchMedia('(max-width: 820px), (pointer: coarse)').matches;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (field !== 'none') engine = new field.Engine(box, tier === 'high' || (tier === 'low' && reduced && desk) ? 'high' : 'medium', {
         parallax: 0.2,
         bloom: 0.22,
         accent: 0.3,
@@ -793,7 +801,7 @@ export function Programs({ programs, lang, still }: { programs: LiveProgram[]; l
       const target = link && document.querySelector(link.getAttribute('href')!);
       if (!target) return;
       event.preventDefault();
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const calm = quiet();
       if (lenis.current) lenis.current.scrollTo(target as HTMLElement); // it reads `scroll-padding-top` itself
       else target.scrollIntoView({ behavior: calm ? 'instant' : 'smooth' });
     };
@@ -804,7 +812,7 @@ export function Programs({ programs, lang, still }: { programs: LiveProgram[]; l
       if (!chapter) return;
       const into = (chapter.offsetHeight - innerHeight) * 0.45;
       if (lenis.current) lenis.current.scrollTo(chapter, { offset: into });
-      else scrollTo({ top: chapter.getBoundingClientRect().top + scrollY - 48 + into, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      else scrollTo({ top: chapter.getBoundingClientRect().top + scrollY - 48 + into, behavior: quiet() ? 'instant' : 'smooth' });
     };
     document.addEventListener('click', onClick);
     document.addEventListener('site:go', onGo);
@@ -848,7 +856,7 @@ export function Programs({ programs, lang, still }: { programs: LiveProgram[]; l
     const key = current.current;
     const box = key && document.getElementById(`screen-${key}`);
     const target = key && document.getElementById(`slot-${key}`)?.getBoundingClientRect();
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = quiet();
     if (!box || !target || calm) {
       setOpen(null);
       return;
@@ -943,7 +951,7 @@ export function Programs({ programs, lang, still }: { programs: LiveProgram[]; l
     document.documentElement.toggleAttribute('data-stage', open !== null);
     const box = open && document.getElementById(`screen-${open}`);
     if (!box || !start) return;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (quiet()) return;
     if (plateRef.current) {
       // The plate stays under the program while it spreads over it.
       const chapter = box.closest('.program');
