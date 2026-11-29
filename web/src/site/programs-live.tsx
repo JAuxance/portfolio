@@ -102,6 +102,15 @@ function useAwake() {
   return is;
 }
 
+/*
+ * « Quiet »: the visitor's system asks for less motion. He still gets the windows form (the
+ * owner's choice, 2026-11-29: that setting is common, and the calm form hid the whole idea of the
+ * site from those visitors), but nothing in it moves by itself: no opening, no drops, no smooth
+ * scrolling, no leaning words, no particle field, no programs taking turns. What moves does so
+ * because he moves: the blob is where the pointer is, a plate opens as far as he has scrolled.
+ */
+const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** The pointer, for the blobs. One listener for the page. */
 const pointer = { x: 0, y: 0, seen: false, bound: false, down: false, downAt: 0, held: 0 };
 function watchPointer() {
@@ -249,7 +258,8 @@ function useHole(
     const base = coarse ? 54 : 110;
     // Where the blob is, in the window's own coordinates, so scrolling a plate does not drag it.
     const at = { x: -1, y: -1 };
-    const drops = DROPS.map(([size, speed]) => {
+    const still = quiet();
+    const drops = (still ? [] : DROPS).map(([size, speed]) => {
       const drop = document.createElement('div');
       drop.className = 'hole hole--drop';
       blob.after(drop);
@@ -264,7 +274,7 @@ function useHole(
     let visible = false;
 
     // The opening. Not when the page comes back already scrolled, or straight onto a program.
-    let stage: 'dot' | 'burst' | 'over' = intro && scrollY < 8 && !location.hash ? 'dot' : 'over';
+    let stage: 'dot' | 'burst' | 'over' = intro && !still && scrollY < 8 && !location.hash ? 'dot' : 'over';
     let began = 0; // when the visitor woke the page: the opening counts from there
     let burst = 0;
     const origin = { x: 0, y: 0 }; // where the opening bursts from, in the window's coordinates
@@ -301,7 +311,7 @@ function useHole(
         // The word leans into the scroll, more the faster it goes, and stands back up.
         const speed = lastTop === null ? 0 : whole.top - lastTop;
         lastTop = whole.top;
-        lean += (Math.max(-9, Math.min(9, speed * 0.16)) - lean) * 0.18;
+        lean += ((still ? 0 : Math.max(-9, Math.min(9, speed * 0.16))) - lean) * 0.18;
         if (Math.abs(lean) < 0.01) lean = 0;
       }
 
@@ -340,7 +350,7 @@ function useHole(
           box.setAttribute('data-seen', '');
         }
       }
-      shown = shown < 0 ? open : shown + (open - shown) * 0.16;
+      shown = shown < 0 || still ? open : shown + (open - shown) * 0.16;
       if (Math.abs(open - shown) < 0.0005) shown = open;
 
       // Every blob follows the pointer, on its plate or not (a plate cuts off what leaves it): as
@@ -352,12 +362,13 @@ function useHole(
         at.y = ty;
       }
       const lag = Math.hypot(tx - at.x, ty - at.y);
-      at.x += (tx - at.x) * 0.14;
-      at.y += (ty - at.y) * 0.14;
+      // Quiet: the blob is where the pointer is, it does not glide after it.
+      at.x += (tx - at.x) * (still ? 1 : 0.14);
+      at.y += (ty - at.y) * (still ? 1 : 0.14);
 
       const pressed = pointer.down && pointer.seen ? Math.min(1, (now - pointer.downAt) / 1100) : 0;
       press += (pressed - press) * (pressed > press ? 0.1 : 0.06);
-      const entered = intro && stage !== 'over' ? 1 : 1 - Math.pow(1 - clamp((now - born) / 900), 4);
+      const entered = still || (intro && stage !== 'over') ? 1 : 1 - Math.pow(1 - clamp((now - born) / 900), 4);
       // It swells while it is catching up and while it is pressed, and takes the plate as it opens.
       let small = (base + Math.min(70, lag * 0.22)) * (1 + press * 2.3) * entered;
       // Before the first move, nothing; then the beating dot, which grows in quickly.
@@ -448,6 +459,11 @@ export function Hero({ name, programs, still, children }: { name: string; progra
 
   useEffect(() => {
     if (!live || !isAwake || field) return;
+    // Quiet: no particle field (it never stops moving); one program stands behind the name.
+    if (quiet()) {
+      setField('none');
+      return;
+    }
     let gone = false;
     Promise.all([import('@/lab/latent/particle-engine'), import('@/lab/latent/targets')]).then(
       ([engine, targets]) => !gone && setField({ Engine: engine.ParticleEngine, fromCanvas: targets.fromCanvas }),
@@ -650,7 +666,9 @@ export function Hero({ name, programs, still, children }: { name: string; progra
         field.dispose();
       };
     }
-    let at = Math.min(1, programs.length - 1); // Manager first: there is more to see in it than in an empty browser
+    // Manager first: there is more to see in it than in a browser. Quiet, where this one stays for
+    // good: the last program, Inigmah, whose pink makes the name's letters the most alive.
+    let at = quiet() ? programs.length - 1 : Math.min(1, programs.length - 1);
     let timer = 0;
     let visible = true;
     let shown: ReturnType<typeof makeFrame> | null = null;
@@ -668,6 +686,7 @@ export function Hero({ name, programs, still, children }: { name: string; progra
       timer = window.setTimeout(next, program.hold * 1000);
     };
     const next = () => {
+      if (quiet()) return; // quiet: the program behind the name stays the same one
       if (!visible || document.hidden || programs.length < 2) {
         timer = window.setTimeout(next, 2000);
         return;
@@ -757,7 +776,7 @@ export function Programs({ programs, lang, still }: { programs: LiveProgram[]; l
   // A finger already scrolls smoothly. Stopped while a program is open: the wheel is the program's.
   const lenis = useRef<Lenis | null>(null);
   useEffect(() => {
-    if (!plate || !isAwake || matchMedia('(pointer: coarse)').matches) return;
+    if (!plate || !isAwake || quiet() || matchMedia('(pointer: coarse)').matches) return;
     const made = new Lenis({ autoRaf: true, lerp: 0.1 });
     lenis.current = made;
     return () => {

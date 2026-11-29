@@ -31,11 +31,12 @@ const words = {
 } as const;
 
 /**
- * « Windows » unless the visitor asked for less motion or less data, or the
- * page is itself on a screen (`?still`); `?tier=` forces it either way. The
- * GPU is checked later, by the components.
+ * « Windows » unless the visitor asked for less data, or the page is itself on
+ * a screen (`?still`); `?tier=low` forces the calm form. A visitor who asked
+ * for less motion gets « windows » too, quiet: nothing in it moves by itself
+ * (see `quiet` in programs-live.tsx).
  */
-const PICK_FORM = `(function(){var q=new URLSearchParams(location.search),t=q.get('tier'),c=navigator.connection;var calm=q.has('still')||t==='low'||(!t&&(matchMedia('(prefers-reduced-motion: reduce)').matches||(c&&c.saveData)));if(!calm)document.currentScript.parentElement.classList.add('windows')})()`;
+const PICK_FORM = `(function(){var q=new URLSearchParams(location.search),t=q.get('tier'),c=navigator.connection;var calm=q.has('still')||t==='low'||(!t&&c&&c.saveData);if(!calm)document.currentScript.parentElement.classList.add('windows')})()`;
 
 export const metadata: Metadata = { title: { absolute: NAME } };
 

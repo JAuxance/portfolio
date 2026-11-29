@@ -56,6 +56,24 @@
       console.warn('[manager shim] ' + name + ' could not be replaced', error);
     }
   });
+  // The app's account library takes a browser lock around its session ("sb-…-auth-token"). There
+  // is no account here (the app runs in its offline-only mode), and in Firefox the lock fails at
+  // once inside a frame, as an error nobody catches. A lock that is always free, in memory.
+  try {
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: function (name, optionsOrCallback, maybeCallback) {
+          var callback = typeof optionsOrCallback === 'function' ? optionsOrCallback : maybeCallback;
+          return Promise.resolve().then(function () { return callback({ name: String(name), mode: 'exclusive' }); });
+        },
+        query: function () { return Promise.resolve({ held: [], pending: [] }); },
+      },
+    });
+  } catch (error) {
+    console.warn('[manager shim] navigator.locks could not be replaced', error);
+  }
+
   // The app's own "tour already seen" flag (features/tutorial.js).
   if (params.get('tour') === '0') {
     try { window.localStorage.setItem('manager-tutorial-seen-v3', '1'); } catch (error) { /* ignore */ }
