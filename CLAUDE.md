@@ -10,7 +10,7 @@ A-to-Z rewrite of the portfolio, on branch `v2`. The v1 app (Next 15 + Prisma, a
 | `web/embedded/` | What stands in for the native side of the owner's other programs, and the scripts that copy their interfaces (see the home page section) |
 | `api/` | v2 back end — Rust: Axum + SQLx on PostgreSQL (schema `app`), OpenAPI via utoipa |
 | `studio/` | Offline media — ffmpeg, Remotion, Manim _(not started)_ |
-| `infra/` | `compose.dev.yml` (local Postgres); production compose and deploy scripts still to come |
+| `infra/` | `compose.dev.yml` (local Postgres); `compose.prod.yml` (the v2 front end on the server, see « Production ») |
 | repo root | v1 app, read-only reference for content and behaviour |
 
 ## Commands (`web/`)
@@ -114,8 +114,17 @@ These are defaults, not choices. None of them goes in without a reason specific 
 - The faces every generated page uses (Inter, Geist, Space Grotesk, Manrope…) picked without a reason.
 - Invented copy. Headings, numbers and labels come from the real content, or the owner writes them.
 
+## Production
+
+Since 2026-11-29, on the owner's word ("mets en production", "il faut que tu te connectes au vps et que tu déploies depuis là-bas", "Remplacer le site"), `https://auxance.dev` is the v2 home page. Before that the address showed a maintenance page; the v1 containers still run on the server, reachable by nobody, with their database untouched.
+
+- On the server the branch `v2` is checked out in its own directory, `/home/ubuntu/Deploy/Deploy/portfolio-v2` (the v1 checkout next to it is not touched). To deploy: push `v2`, then there `git fetch origin v2 && git reset --hard origin/v2 && sudo docker compose -f infra/compose.prod.yml up -d --build`. The container listens on `127.0.0.1:3200`.
+- The programs' interfaces are not in the image nor in git: copy them from this machine with `rsync -a --delete --exclude taskflow web/public/embedded/ ubuntu@<server>:/srv/sites/portfolio/embedded/` after any `sync.mjs`. That directory is mounted read-only into the container. Check a copy for secrets before sending it (Manager's must only hold the placeholder Supabase address).
+- nginx (`/etc/nginx/sites-available/auxance.dev.conf`) sends `/` to the container and keeps `/api/` for a service that was already there on port 3100: the v2 Rust API is not deployed and will need another path or that service moved. The file as it was before the switch is kept beside the checkouts (`nginx-auxance.dev.conf.before-v2-*`); putting `location / { return 503; }` back and reloading nginx restores the maintenance page.
+- Nothing else of v2 is in production: no API, no database schema `app`, no admin.
+
 ## Working agreements
 
-- One commit per phase on `v2`. No push, no merge, nothing on the VPS without the owner's explicit go-ahead.
+- One commit per phase on `v2`. No push, no merge, nothing on the VPS without the owner's explicit go-ahead: the one he gave on 2026-11-29 was for that deployment, not a standing one.
 - v2 data goes in a new Postgres schema `app`; Prisma's tables in `public` are never modified, so v1 stays a working rollback. Book chapters exist only in the production database.
 - The owner writes in French; site copy is bilingual FR / EN.
