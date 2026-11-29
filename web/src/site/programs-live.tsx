@@ -267,6 +267,7 @@ function useHole(
     let stage: 'dot' | 'burst' | 'over' = intro && scrollY < 8 && !location.hash ? 'dot' : 'over';
     let began = 0; // when the visitor woke the page: the opening counts from there
     let burst = 0;
+    const origin = { x: 0, y: 0 }; // where the opening bursts from, in the window's coordinates
     if (intro) {
       if (stage === 'dot') box.setAttribute('data-intro', 'dot');
       else box.setAttribute('data-seen', '');
@@ -300,30 +301,33 @@ function useHole(
         if (Math.abs(lean) < 0.01) lean = 0;
       }
 
-      let fromCentre = false;
+      // The opening. Nothing before the visitor's first move; then a dot beats under the pointer
+      // while what runs behind the plate is fetched, bursts from there over the whole plate, and
+      // draws back to the pointer, leaving the name.
+      let whole = 0; // how much of the whole plate the blob has taken (the opening only)
       if (stage === 'dot') {
         if (!began && awake) began = now;
-        fromCentre = true;
         const ready = box.querySelector('[data-on]');
-        if (began && ((ready && now - began > 700) || now - began > 5000)) {
+        if (began && ((ready && now - began > 500) || now - began > 5000)) {
           stage = 'burst';
           burst = now;
+          // Where it bursts from stays put, wherever the pointer goes meanwhile.
+          origin.x = at.x < 0 ? view.left + w / 2 : at.x;
+          origin.y = at.x < 0 ? view.top + h / 2 : at.y;
           box.setAttribute('data-intro', 'open');
         }
       }
       if (stage === 'burst') {
         const t = (now - burst) / 1000;
-        fromCentre = t < 0.9;
-        // Open in 0.9 s, the program alone for half a second, closed back in 1.15 s.
-        const opening = t < 0.9 ? 1 - Math.pow(1 - t / 0.9, 4) : t < 1.45 ? 1 : t < 2.6 ? 1 - ease((t - 1.45) / 1.15) : 0;
+        // Open in 0.9 s, what is behind alone for half a second, closed back in 1.1 s.
+        whole = t < 0.9 ? 1 - Math.pow(1 - t / 0.9, 4) : t < 1.4 ? 1 : t < 2.5 ? 1 - ease((t - 1.4) / 1.1) : 0;
         if (t >= 0.9 && box.getAttribute('data-intro') === 'open') box.setAttribute('data-intro', 'back');
-        if (t >= 2.6) {
+        if (t >= 2.5) {
           stage = 'over';
+          born = now - 900; // the blob is already there: it does not grow out of nothing again
           box.removeAttribute('data-intro');
           box.setAttribute('data-seen', '');
         }
-        open = Math.max(open, opening);
-        shown = open; // timed, not eased again
       }
       shown = shown < 0 ? open : shown + (open - shown) * 0.16;
       if (Math.abs(open - shown) < 0.0005) shown = open;
@@ -345,18 +349,32 @@ function useHole(
       const entered = intro && stage !== 'over' ? 1 : 1 - Math.pow(1 - clamp((now - born) / 900), 4);
       // It swells while it is catching up and while it is pressed, and takes the plate as it opens.
       let small = (base + Math.min(70, lag * 0.22)) * (1 + press * 2.3) * entered;
-      if (stage === 'dot') small = 13 + 4 * Math.sin((now - born) / 240); // the beating dot
+      // Before the first move, nothing; then the beating dot, which grows in quickly.
+      if (stage === 'dot') small = began ? (13 + 4 * Math.sin((now - began) / 240)) * Math.min(1, (now - began) / 300) : 0;
       // Wide open it is a porthole, not the whole window: the plate stays in the corners, so the
       // visitor is still on the page, looking into the program, and not shut inside it.
       // Sized so that it never shows the whole program at once, on any window: about two thirds
       // of the width and not quite the height. The rest is for the mouse to go and find.
-      const radius = small + (h * 0.4 + w * 0.1 - small) * shown;
-      const ax = fromCentre ? w / 2 : at.x - view.left;
-      const ay = fromCentre ? h / 2 : at.y - view.top;
+      const porthole = small + (h * 0.4 + w * 0.1 - small) * shown;
+      const px = at.x - view.left;
+      const py = at.y - view.top;
       // Open, the porthole stays under the pointer: the visitor moves it over the program to look
       // around, the mouse is what discovers. Without a pointer (a finger) it settles in the middle.
-      const pull = (fromCentre || !pointer.seen ? 1 : 0.15) * shown;
-      place(blob, ax + (w / 2 - ax) * pull, ay + (h / 2 - ay) * pull, radius);
+      const pull = (pointer.seen ? 0.15 : 1) * shown;
+      let x = px + (w / 2 - px) * pull;
+      let y = py + (h / 2 - py) * pull;
+      let radius = porthole;
+      if (whole > 0) {
+        // The opening: around where it burst from, far enough to reach the farthest corner; as it
+        // draws back, its centre returns to wherever the pointer is by then. No jump at either end.
+        const ox = origin.x - view.left;
+        const oy = origin.y - view.top;
+        const reach = Math.hypot(Math.max(ox, w - ox), Math.max(oy, h - oy)) * 1.12;
+        radius = porthole + (reach - porthole) * whole;
+        x += (ox - x) * whole;
+        y += (oy - y) * whole;
+      }
+      place(blob, x, y, radius);
 
       // The drops: each catches up at its own pace. Gone while the plate is open or opening.
       for (const item of drops) {
@@ -366,7 +384,7 @@ function useHole(
         }
         item.x += (tx - item.x) * item.speed;
         item.y += (ty - item.y) * item.speed;
-        const size = stage === 'over' ? small * item.size * (1 - shown) : 0;
+        const size = stage === 'over' ? small * item.size * (1 - shown) : 0; // none during the opening
         place(item.drop, item.x - view.left, item.y - view.top, size);
       }
       box.style.setProperty('--open', shown.toFixed(3));
@@ -580,7 +598,7 @@ export function Hero({ name, programs, still, children }: { name: string; progra
       });
       resize.observe(box);
       // The opening waits for something marked `data-on` behind the plate.
-      const shown = window.setTimeout(() => field.canvas.setAttribute('data-on', ''), 700);
+      const shown = window.setTimeout(() => field.canvas.setAttribute('data-on', ''), 250);
       // Drawn only while its plate is in the window and the tab is the one being looked at.
       let inView = true;
       const follow = () => (inView && !document.hidden ? field.resume() : field.pause());

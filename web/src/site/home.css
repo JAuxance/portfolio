@@ -455,9 +455,16 @@
   cursor: pointer;
 }
 
-/* The particle field behind the name (see `--behind-filter` in globals.css). */
+/* The particle field behind the name (see `--behind-filter` in globals.css). It comes up through
+   the ink of the letters, it does not replace it in one frame. */
 .site.windows .hero .screen canvas {
   filter: var(--behind-filter);
+  opacity: 0;
+  transition: opacity 0.7s var(--ease-out-expo);
+}
+
+.site.windows .hero .screen canvas[data-on] {
+  opacity: 1;
 }
 
 /* The script runs: the ink becomes the opening. */
