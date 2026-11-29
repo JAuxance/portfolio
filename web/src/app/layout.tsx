@@ -30,10 +30,15 @@ const geistMono = localFont({ src: '../site/fonts/geist-mono-latin.woff2', weigh
  * theme and adds the `darkreader-lock` tag, on which Dark Reader removes its
  * own work. What the visitor asked for, a dark page, is what they get.
  *
+ * Dark Reader announces itself a moment after the first paint, so a visitor whose system is light
+ * saw a white page turn black on every arrival. The page remembers that Dark Reader was on (one
+ * key in localStorage) and starts dark the next time; if Dark Reader has not shown up after four
+ * seconds, it forgets and goes back to the system's theme.
+ *
  * `?theme=dark|light` also sets the theme: Balise's stand-in asks for its own
  * when it shows this site in a tab.
  */
-const DARK_READER = `(function(){var h=document.documentElement,t=new URLSearchParams(location.search).get('theme');if(t==='dark'||t==='light')h.setAttribute('data-theme',t);function see(){var s=h.getAttribute('data-darkreader-scheme');if(!s)return;if(s==='dark')h.setAttribute('data-theme','dark');if(!document.querySelector('meta[name="darkreader-lock"]')){var m=document.createElement('meta');m.name='darkreader-lock';document.head.appendChild(m)}}see();new MutationObserver(see).observe(h,{attributes:true,attributeFilter:['data-darkreader-scheme']})})()`;
+const DARK_READER = `(function(){var h=document.documentElement,t=new URLSearchParams(location.search).get('theme');if(t==='dark'||t==='light')h.setAttribute('data-theme',t);var k='dark-reader-was-on';try{if(!t&&localStorage.getItem(k))h.setAttribute('data-theme','dark')}catch(e){}var met=false;function see(){var s=h.getAttribute('data-darkreader-scheme');if(!s)return;met=true;if(s==='dark'){h.setAttribute('data-theme','dark');try{localStorage.setItem(k,'1')}catch(e){}}if(!document.querySelector('meta[name="darkreader-lock"]')){var m=document.createElement('meta');m.name='darkreader-lock';document.head.appendChild(m)}}see();new MutationObserver(see).observe(h,{attributes:true,attributeFilter:['data-darkreader-scheme']});setTimeout(function(){if(!met){try{if(localStorage.getItem(k)){localStorage.removeItem(k);if(!t)h.removeAttribute('data-theme')}}catch(e){}}},4000)})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

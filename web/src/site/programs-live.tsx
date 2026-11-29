@@ -268,6 +268,10 @@ function useHole(
     let began = 0; // when the visitor woke the page: the opening counts from there
     let burst = 0;
     const origin = { x: 0, y: 0 }; // where the opening bursts from, in the window's coordinates
+    let readyAt = 0; // when what is behind the plate was first there
+    let seed = 0; // the dot's radius as it bursts
+    let sinceBurst = -1; // seconds
+    let overAt = stage === 'over' ? -1e9 : 0; // when the opening ended: the drops come in after it
     if (intro) {
       if (stage === 'dot') box.setAttribute('data-intro', 'dot');
       else box.setAttribute('data-seen', '');
@@ -307,10 +311,13 @@ function useHole(
       let whole = 0; // how much of the whole plate the blob has taken (the opening only)
       if (stage === 'dot') {
         if (!began && awake) began = now;
-        const ready = box.querySelector('[data-on]');
-        if (began && ((ready && now - began > 500) || now - began > 5000)) {
+        if (!readyAt && box.querySelector('[data-on]')) readyAt = now;
+        // Not before what is behind has finished fading in (0.7 s): bursting onto a field that is
+        // half there shows the bare ink behind it, a flash of one flat colour over the whole page.
+        if (began && ((readyAt && now - readyAt > 800 && now - began > 500) || now - began > 6000)) {
           stage = 'burst';
           burst = now;
+          seed = 13 + 4 * Math.sin((now - began) / 240);
           // Where it bursts from stays put, wherever the pointer goes meanwhile.
           origin.x = at.x < 0 ? view.left + w / 2 : at.x;
           origin.y = at.x < 0 ? view.top + h / 2 : at.y;
@@ -319,11 +326,15 @@ function useHole(
       }
       if (stage === 'burst') {
         const t = (now - burst) / 1000;
+        sinceBurst = t;
         // Open in 0.9 s, what is behind alone for half a second, closed back in 1.1 s.
-        whole = t < 0.9 ? 1 - Math.pow(1 - t / 0.9, 4) : t < 1.4 ? 1 : t < 2.5 ? 1 - ease((t - 1.4) / 1.1) : 0;
+        // It starts slowly (an ease that began at full speed made the dot a large blob within one
+        // frame: it read as a pop, not as growth).
+        whole = t < 0.9 ? ease(t / 0.9) : t < 1.4 ? 1 : t < 2.5 ? 1 - ease((t - 1.4) / 1.1) : 0;
         if (t >= 0.9 && box.getAttribute('data-intro') === 'open') box.setAttribute('data-intro', 'back');
         if (t >= 2.5) {
           stage = 'over';
+          overAt = now;
           born = now - 900; // the blob is already there: it does not grow out of nothing again
           box.removeAttribute('data-intro');
           box.setAttribute('data-seen', '');
@@ -364,13 +375,17 @@ function useHole(
       let x = px + (w / 2 - px) * pull;
       let y = py + (h / 2 - py) * pull;
       let radius = porthole;
-      if (whole > 0) {
+      // For the whole of the burst, its very first frame included: there `whole` is still 0, and
+      // without this the dot showed for one frame as the full-size blob (a flash).
+      if (stage === 'burst' || whole > 0) {
         // The opening: around where it burst from, far enough to reach the farthest corner; as it
         // draws back, its centre returns to wherever the pointer is by then. No jump at either end.
         const ox = origin.x - view.left;
         const oy = origin.y - view.top;
         const reach = Math.hypot(Math.max(ox, w - ox), Math.max(oy, h - oy)) * 1.12;
-        radius = porthole + (reach - porthole) * whole;
+        // It grows from the dot it was, and draws back to the blob it will be: equal when wide open.
+        const from = sinceBurst < 0.9 ? seed : porthole;
+        radius = from + (reach - from) * whole;
         x += (ox - x) * whole;
         y += (oy - y) * whole;
       }
@@ -384,7 +399,9 @@ function useHole(
         }
         item.x += (tx - item.x) * item.speed;
         item.y += (ty - item.y) * item.speed;
-        const size = stage === 'over' ? small * item.size * (1 - shown) : 0; // none during the opening
+        // None during the opening; after it they grow in, they do not pop.
+        const settle = stage === 'over' ? 1 - Math.pow(1 - clamp((now - overAt) / 700), 3) : 0;
+        const size = small * item.size * (1 - shown) * settle;
         place(item.drop, item.x - view.left, item.y - view.top, size);
       }
       box.style.setProperty('--open', shown.toFixed(3));
@@ -495,7 +512,6 @@ export function Hero({ name, programs, still, children }: { name: string; progra
       const images = new Map<string, HTMLImageElement>();
       for (const program of marked) {
         const image = new Image();
-        image.onload = () => fill();
         image.src = program.mark!;
         images.set(program.key, image);
       }
@@ -591,14 +607,26 @@ export function Hero({ name, programs, still, children }: { name: string; progra
       };
       head.addEventListener('pointermove', onMove);
       head.addEventListener('click', onClick);
-      fill();
+      // Working the shapes out is heavy (hundreds of thousands of points, twice). It is done once,
+      // when every mark has loaded, and before the field shows: done again for each mark as it
+      // arrived, it stalled the page several times over, right in the middle of the opening.
+      let first = true;
       const resize = new ResizeObserver(() => {
+        if (first) {
+          first = false; // the observer's own first call, not a change of size
+          return;
+        }
         window.clearTimeout(timer);
         timer = window.setTimeout(fill, 180);
       });
       resize.observe(box);
-      // The opening waits for something marked `data-on` behind the plate.
-      const shown = window.setTimeout(() => field.canvas.setAttribute('data-on', ''), 250);
+      let shown = 0;
+      Promise.all([...images.values()].map((image) => image.decode().catch(() => undefined))).then(() => {
+        if (disposed) return;
+        fill();
+        // The opening waits for something marked `data-on` behind the plate.
+        shown = window.setTimeout(() => field.canvas.setAttribute('data-on', ''), 100);
+      });
       // Drawn only while its plate is in the window and the tab is the one being looked at.
       let inView = true;
       const follow = () => (inView && !document.hidden ? field.resume() : field.pause());
@@ -611,7 +639,6 @@ export function Hero({ name, programs, still, children }: { name: string; progra
       field.onContextLost = () => field.canvas.remove();
       return () => {
         disposed = true;
-        for (const image of images.values()) image.onload = null;
         document.removeEventListener('visibilitychange', follow);
         window.clearTimeout(timer);
         window.clearTimeout(shown);
