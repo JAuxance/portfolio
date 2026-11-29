@@ -1,0 +1,24 @@
+# The v2 front end in production. Run on the server, from the repository:
+#
+#   sudo docker compose -f infra/compose.prod.yml up -d --build
+#
+# nginx on the host sends auxance.dev to 127.0.0.1:3200 (and keeps /api/ for
+# what already answers there). The v1 stack (docker-compose.prod.yml at the
+# root) is a separate project and is not touched by this file.
+#
+# The programs' interfaces are copied to the server by hand, outside git, from
+# the machine that holds their repositories:
+#
+#   rsync -a --delete web/public/embedded/ ubuntu@<server>:/srv/sites/portfolio/embedded/
+
+name: portfolio-v2
+
+services:
+  web:
+    build:
+      context: ../web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3200:3200"
+    volumes:
+      - ${EMBEDDED_DIR:-/srv/sites/portfolio/embedded}:/app/public/embedded:ro

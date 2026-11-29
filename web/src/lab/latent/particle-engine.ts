@@ -35,6 +35,7 @@ uniform float uDelta;
 uniform vec3 uPointer;
 uniform float uPointerForce;
 uniform float uScatter;
+uniform float uReveal;
 
 vec3 flowField(vec3 p, float t) {
   vec3 a = vec3(sin(p.z * 1.3 + t) + cos(p.y * 1.1 - t * 0.7),
@@ -57,6 +58,9 @@ void main() {
   // Particles leave one after the other instead of all at once.
   float m = clamp(uMix * 1.5 - from.w * 0.5, 0.0, 1.0);
   m = m * m * (3.0 - 2.0 * m);
+  // A field that takes its second shape only around the pointer: each point goes to its place
+  // in that shape when the pointer is near that place, and back to the first shape when it leaves.
+  if (uReveal > 0.0) m = 1.0 - smoothstep(uReveal * 0.5, uReveal, distance(to.xyz, uPointer));
   vec3 target = mix(from.xyz, to.xyz, m);
   float travelling = sin(m * 3.14159265);
 
@@ -92,6 +96,7 @@ uniform float uFocus;
 uniform float uAperture;
 uniform vec3 uStar;
 uniform vec3 uPhosphor;
+uniform float uAccent;
 attribute vec2 aRef;
 varying float vAlpha;
 varying vec3 vColor;
@@ -112,7 +117,7 @@ void main() {
   gl_PointSize = size * uPixelRatio;
 
   float speed = length(v);
-  float accent = step(0.8, grain);
+  float accent = step(1.0 - uAccent, grain);
   vColor = mix(uStar, uPhosphor, clamp(accent + smoothstep(0.5, 2.6, speed) * 0.8, 0.0, 1.0));
   vAlpha = (0.42 + 0.58 * grain) * sharp / size;
 }
@@ -201,11 +206,30 @@ export class ParticleEngine {
   private parallax = new THREE.Vector2();
   private parallaxTarget = new THREE.Vector2();
   private resizeTimer = 0;
+  private resizeObserver: ResizeObserver;
   private readonly scratch = new THREE.Vector3();
 
   constructor(
     private readonly container: HTMLElement,
     quality: ParticleQuality,
+    /**
+     * For a field that does not fill the viewport (a band in a page): how much
+     * the pointer tilts it, and the strength of the glow, which otherwise
+     * spreads to the band's edges. `accent`: the share of points that stay
+     * phosphor green at rest (the others turn green only while they move).
+     */
+
+    private readonly options: {
+      parallax?: number;
+      bloom?: number;
+      accent?: number;
+      /** World radius around the pointer inside which the second shape forms (see the velocity shader). */
+      reveal?: number;
+      /** How hard the pointer pushes the points away, against 1 by default. */
+      push?: number;
+      /** CSS colours, in place of the void, the white points and the phosphor green they take while moving. */
+      colors?: { ground: string; point: string; moving: string };
+    } = {},
   ) {
     const settings = SETTINGS[quality];
     this.side = settings.side;
@@ -219,15 +243,33 @@ export class ParticleEngine {
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
     container.appendChild(this.canvas);
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: false,
-      alpha: false,
-      depth: false,
-      stencil: false,
-      powerPreference: 'high-performance',
-    });
-    this.renderer.setClearColor(VOID, 1);
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: false,
+        alpha: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance',
+      });
+    } catch (error) {
+      // No WebGL: nothing of the engine stays in the page.
+      this.canvas.remove();
+      throw error;
+    }
+    // sRGB written as is, like the constants above: read without conversion.
+    const rgb = (css: string) => {
+      const color = new THREE.Color();
+      color.setStyle(css, THREE.LinearSRGBColorSpace);
+      return color;
+    };
+    const colors = this.options.colors;
+    // With colours given as CSS, nothing may be converted on the way out, on any tier: without a
+    // composer (medium tier) three would otherwise convert the clear colour and draw it too light.
+    if (colors) this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.renderer.setClearColor(colors ? rgb(colors.ground) : VOID, 1);
+    const star = colors ? new THREE.Vector3(...rgb(colors.point).toArray()) : STAR;
+    const phosphor = colors ? new THREE.Vector3(...rgb(colors.moving).toArray()) : PHOSPHOR;
     this.camera.position.set(0, 0, CAMERA_DISTANCE);
 
     // ── simulation ──
@@ -264,6 +306,7 @@ export class ParticleEngine {
       uPointer: { value: new THREE.Vector3(0, 0, 50) },
       uPointerForce: { value: 0 },
       uScatter: { value: 0 },
+      uReveal: { value: this.options.reveal ?? 0 },
     });
     this.positionVariable.material.uniforms.uDelta = { value: 0.016 };
     const error = this.gpu.init();
@@ -294,8 +337,9 @@ export class ParticleEngine {
         uFocus: { value: CAMERA_DISTANCE },
         uAperture: { value: 2.4 },
         uOpacity: { value: 0 },
-        uStar: { value: STAR },
-        uPhosphor: { value: PHOSPHOR },
+        uStar: { value: star },
+        uPhosphor: { value: phosphor },
+        uAccent: { value: this.options.accent ?? 0.2 },
       },
       blending: THREE.AdditiveBlending,
       depthTest: false,
@@ -311,13 +355,15 @@ export class ParticleEngine {
       // screen, so colours stay in the same space as the CSS around the canvas.
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.8, 0.0));
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), this.options.bloom ?? 0.5, 0.8, 0.0));
       this.composer.addPass(new ShaderPass(GRADE_SHADER));
     }
 
     this.resize();
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
-    window.addEventListener('resize', this.onResize);
+    // The container may change size without the window doing so (a band in a page).
+    this.resizeObserver = new ResizeObserver(this.onResize);
+    this.resizeObserver.observe(container);
     this.canvas.addEventListener('webglcontextlost', this.onLost);
 
     this.running = true;
@@ -357,6 +403,25 @@ export class ParticleEngine {
     this.stage = value;
   }
 
+  /** Stops drawing (the page is not shown); `resume()` picks up where it was. */
+  pause() {
+    if (!this.running) return;
+    this.running = false;
+    cancelAnimationFrame(this.frame);
+  }
+
+  resume() {
+    if (this.running) return;
+    this.running = true;
+    this.lastTime = 0;
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** Loosens the whole field for a moment; the shape gathers again on its own. */
+  stir(strength = 1) {
+    if (!this.scattering) this.scatter = Math.max(this.scatter, Math.min(1, strength) * 0.55);
+  }
+
   /** Lets go of the shapes and blows the field apart (used when leaving the page). */
   scatterAway() {
     this.scattering = true;
@@ -379,7 +444,7 @@ export class ParticleEngine {
     cancelAnimationFrame(this.frame);
     window.clearTimeout(this.resizeTimer);
     window.removeEventListener('pointermove', this.onPointerMove);
-    window.removeEventListener('resize', this.onResize);
+    this.resizeObserver.disconnect();
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.targets.forEach((texture) => texture.dispose());
     this.gpu.dispose();
@@ -406,8 +471,10 @@ export class ParticleEngine {
   };
 
   private onPointerMove = (event: PointerEvent) => {
-    const nx = (event.clientX / this.width) * 2 - 1;
-    const ny = -((event.clientY / this.height) * 2 - 1);
+    // Relative to the container, which need not fill the viewport.
+    const box = this.container.getBoundingClientRect();
+    const nx = ((event.clientX - box.left) / this.width) * 2 - 1;
+    const ny = -(((event.clientY - box.top) / this.height) * 2 - 1);
     const view = this.view();
     this.pointerTarget.set((nx * view.width) / 2, (ny * view.height) / 2, 0);
     this.parallaxTarget.set(nx, ny);
@@ -461,6 +528,7 @@ export class ParticleEngine {
       velocity.uTargetB.value = this.targets[segment + 1];
     }
     if (this.scattering) this.scatter = Math.min(1, this.scatter + delta * 2.4);
+    else this.scatter *= Math.exp(-delta * 2.2);
     this.pointer.lerp(this.pointerTarget, 0.35);
     this.pointerForce *= Math.exp(-delta * 3.2);
 
@@ -468,7 +536,7 @@ export class ParticleEngine {
     velocity.uTime.value = elapsed;
     velocity.uDelta.value = delta;
     velocity.uPointer.value.copy(this.pointer);
-    velocity.uPointerForce.value = this.pointerForce;
+    velocity.uPointerForce.value = this.pointerForce * (this.options.push ?? 1);
     velocity.uScatter.value = this.scatter;
     this.positionVariable.material.uniforms.uDelta.value = delta;
     this.gpu.compute();
@@ -476,8 +544,9 @@ export class ParticleEngine {
     // The whole field turns slowly on shapes that have depth, and stays flat on text.
     const spin = THREE.MathUtils.lerp(this.spins[segment] ?? 0, this.spins[segment + 1] ?? 0, mix);
     this.parallax.lerp(this.parallaxTarget, 0.05);
-    this.points.rotation.y = spin * 0.42 * Math.sin(elapsed * 0.23) + this.parallax.x * 0.09;
-    this.points.rotation.x = spin * 0.16 * Math.sin(elapsed * 0.17 + 1.1) - this.parallax.y * 0.06;
+    const tilt = this.options.parallax ?? 1;
+    this.points.rotation.y = spin * 0.42 * Math.sin(elapsed * 0.23) + this.parallax.x * 0.09 * tilt;
+    this.points.rotation.x = spin * 0.16 * Math.sin(elapsed * 0.17 + 1.1) - this.parallax.y * 0.06 * tilt;
     this.points.updateMatrixWorld();
 
     const uniforms = this.points.material.uniforms;

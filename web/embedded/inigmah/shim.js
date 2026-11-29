@@ -30,6 +30,25 @@
 (function () {
   'use strict';
 
+  // Stopgap for a fault in Inigmah's own stylesheet, to be removed once the copy is made from a
+  // commit that has the owner's fix (he says it is fixed in his working copy; `main` on GitHub,
+  // be26aa8 of 2026-11-14, which this copy comes from, still has it). Above the input, in a
+  // conversation, `#dock::before` fades the messages into `var(--bg)`, one flat colour, while
+  // themes such as Pink paint the window with a gradient and a figure: the fade shows as a
+  // lighter strip across the whole window. Without it the messages simply end at the input.
+  var strip = document.createElement('style');
+  strip.textContent = 'body:not(.home) #dock::before { background: none !important; }';
+  document.documentElement.appendChild(strip);
+
+  // Dark Reader stays out of this page: it would repaint an interface that
+  // already has its own themes. Its own source removes its work from a page
+  // that carries this tag (darkreader/src/inject/dynamic-theme/index.ts).
+  if (!document.querySelector('meta[name="darkreader-lock"]')) {
+    var lock = document.createElement('meta');
+    lock.name = 'darkreader-lock';
+    document.head.appendChild(lock);
+  }
+
   if (window.__TAURI__) return; // inside the real application: nothing to stand in for
 
   // ------------------------------------------------------------------ storage

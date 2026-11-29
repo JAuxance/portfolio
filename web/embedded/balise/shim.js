@@ -28,12 +28,41 @@
 (() => {
   'use strict';
 
+  // Dark Reader stays out of this page: it would repaint an interface that
+  // already has its own themes. Its own source removes its work from a page
+  // that carries this tag (darkreader/src/inject/dynamic-theme/index.ts).
+  if (!document.querySelector('meta[name="darkreader-lock"]')) {
+    const lock = document.createElement('meta');
+    lock.name = 'darkreader-lock';
+    document.head.appendChild(lock);
+  }
+
   const params = new URLSearchParams(location.search);
   /** Path of the page that frames this one, e.g. "/ca-tourne": local tab addresses live under it. */
   const base = (params.get('base') ?? '').replace(/\/+$/, '');
   const site = location.origin + base;
   const here = new URL('.', location.href);
   const framed = window.parent !== window;
+
+  // Framed, this interface may sit far down a page that scrolls. Its own
+  // scrollIntoView() and focus() reach every scrolling ancestor, across
+  // frames, and would pull that page to it: they are kept inside this window.
+  if (framed) {
+    Element.prototype.scrollIntoView = function () {
+      for (let box = this.parentElement; box; box = box.parentElement) {
+        if (box.scrollHeight <= box.clientHeight || !/auto|scroll/.test(getComputedStyle(box).overflowY)) continue;
+        const item = this.getBoundingClientRect();
+        const view = box.getBoundingClientRect();
+        if (item.top < view.top) box.scrollTop -= view.top - item.top;
+        else if (item.bottom > view.bottom) box.scrollTop += item.bottom - view.bottom;
+        return;
+      }
+    };
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      focus.call(this, { ...options, preventScroll: true });
+    };
+  }
 
   // Kept in sync with Balise's ui/style.css (--topbar-height, --panel-width) and ui/app.js (SIDEBAR_*).
   const TOP_BAR = 88;
@@ -51,13 +80,12 @@
    * icon is used.
    */
   const sites = [
-    { key: '', url: `${site}/`, src: 'pages/home.html', title: 'Auxance Jourdan', shown: true },
-    { key: 'manager', url: `${site}/manager`, src: '../manager/index.html', title: 'Manager', icon: '../manager-site/favicon.svg', program: true, shown: true },
-    // Both the program and its site are titled "Manager"; the site keeps its address as a name.
-    { key: 'getmanager.app', url: 'https://getmanager.app/', src: '../manager-site/index.html', title: '', icon: '../manager-site/favicon.svg', keepTitle: true, program: true, shown: true },
-    { key: 'inigmah', url: `${site}/inigmah`, src: '../inigmah/index.html', title: 'Inigmah', icon: '../inigmah/logo.png', program: true, shown: true },
-    { key: 'taskflow', url: 'https://taskflow.auxance.dev/', src: 'pages/outside.html?why=framing', title: 'TaskFlow', keepTitle: true },
-    { key: 'oberth', url: `${site}/oberth`, src: 'pages/oberth.html', title: 'Oberth', icon: '../oberth/favicon.svg', shown: true },
+    // The one page this Balise opens on: the owner's GitHub (his request of 2026-11-29, "il faut
+    // mettre mon github en main page et retire les autres": the tabs for this site, Manager,
+    // getmanager.app and Inigmah are gone). github.com refuses to be framed, so the page is his
+    // public profile as copied when the sync runs (pages/github.html). `program`: it takes
+    // Balise's theme like the programs did.
+    { key: 'github', url: 'https://github.com/JAuxance', src: 'pages/github.html', title: 'JAuxance', keepTitle: true, program: true, shown: true },
   ];
 
   const wantedLanguage = params.get('lang') ?? navigator.language ?? 'fr';
@@ -66,7 +94,9 @@
     active: 0,
     layout: innerWidth < NARROW ? 'top_tabs' : 'sidebar',
     sidebarWidth: SIDEBAR.initial,
-    theme: 'system',
+    // Dark, as the owner keeps his own Balise and as the pages of this site are; the visitor can change it.
+    // `?theme=light|dark`: the page that frames this one may ask for either.
+    theme: params.get('theme') === 'light' ? 'light' : 'dark',
     language: wantedLanguage.toLowerCase().startsWith('en') ? 'en' : 'fr',
     panel: false,
     fullscreen: false,
@@ -139,7 +169,9 @@
     const wanted = bare(text);
     const known =
       sites.find((entry) => bare(entry.url) === wanted || (entry.key && entry.key === wanted)) ??
-      (wanted === bare(location.host) ? sites[0] : null);
+      // This site's own address is no longer one of Balise's pages (it opens on the owner's
+      // GitHub): like any other address, it gets the note that links to it.
+      null;
     if (known) return { ...known };
     const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
     if (hasScheme || /^[^\s/]+\.[^\s]+$/.test(text)) {
@@ -161,6 +193,10 @@
     if (!entry.url) return new URL(model.language === 'fr' ? 'newtab-fr.html' : 'newtab.html', here).href;
     const url = new URL(entry.src, here);
     url.searchParams.set('lang', model.language);
+    if (base && !entry.program) url.searchParams.set('base', base);
+    // Programs that pick their theme in JavaScript (Manager, Inigmah) take Balise's when it is set,
+    // and so does this site (its layout reads `?theme=`).
+    if ((entry.program || entry.key === '') && model.theme !== 'system' && entry.key !== 'getmanager.app') url.searchParams.set('theme', model.theme);
     return url.href;
   }
 
@@ -307,6 +343,12 @@
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const link = event.target.closest?.('a[href]');
     if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    // A page of this site may ask for the other language: Balise changes with it.
+    if (link.dataset.lang) {
+      event.preventDefault();
+      handle({ type: 'set_language', language: link.dataset.lang });
+      return;
+    }
     const url = new URL(link.href, link.baseURI);
     const named = link.dataset.open;
     if (named === undefined && (url.origin === location.origin || !/^https?:$/.test(url.protocol))) return;
@@ -534,8 +576,12 @@
 
     const wanted = params.get('open');
     model.tabs = sites.map((entry, index) => makeTab({ ...entry }, index === 0));
-    const first = model.tabs.find((tab) => wanted && current(tab).key === wanted) ?? model.tabs[0];
+    let first = model.tabs.find((tab) => wanted && current(tab).key === wanted) ?? model.tabs[0];
+    // Shown on a page of this site (`?nested`), Balise opens on its first tab like anywhere else:
+    // this site, without its screens (`/?still`), so no Balise inside Balise. It used to open on
+    // an empty new tab, which left nothing to see through the letters of its name.
     model.active = first.id;
+    tintAll();
     wake(first);
     push();
   }

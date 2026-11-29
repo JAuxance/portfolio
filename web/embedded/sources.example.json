@@ -3,5 +3,6 @@
   "inigmah": "/path/to/Inigmah",
   "manager": "/path/to/Manager",
   "managerSite": "/path/to/manager-site",
-  "oberth": "/path/to/oberth"
+  "oberth": "/path/to/oberth",
+  "taskflow": "/path/to/TaskFlow"
 }

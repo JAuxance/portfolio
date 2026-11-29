@@ -11,16 +11,30 @@
 //     notifications, updater, external links, OAuth, the app blocker and the
 //     timer widget answer harmlessly and do nothing.
 //
-// URL parameters: `?lang=en` (French otherwise) and `?tour=0` (skip the
-// app's first-launch tour).
+// URL parameters: `?lang=en` (French otherwise), `?tour=0` (skip the
+// app's first-launch tour) and `?theme=dark|light` (the app's own light/dark
+// setting; it follows the system otherwise).
 (function () {
   'use strict';
+
+  // Dark Reader stays out of this page: it would repaint an interface that
+  // already has its own themes. Its own source removes its work from a page
+  // that carries this tag (darkreader/src/inject/dynamic-theme/index.ts).
+  if (!document.querySelector('meta[name="darkreader-lock"]')) {
+    var lock = document.createElement('meta');
+    lock.name = 'darkreader-lock';
+    document.head.appendChild(lock);
+  }
   if (window.__TAURI_INTERNALS__) return;
 
   var script = document.currentScript;
   var APP_VERSION = (script && script.dataset.appVersion) || '0.0.0';
   var params = new URLSearchParams(window.location.search);
   var LANG = params.get('lang') === 'en' ? 'en' : 'fr';
+  var MODE = params.get('theme') === 'dark' || params.get('theme') === 'light' ? params.get('theme') : null;
+  // `?look=<id>`: one of the app's own themes (THEME_IDS in src/js/features/appearance.js), as if
+  // the visitor had picked it in Settings. `theme` above is only its light or dark mode.
+  var LOOK = /^[a-z]+$/.test(params.get('look') || '') ? params.get('look') : null;
 
   // ── Browser guards ──
 
@@ -216,7 +230,7 @@
   var db = {
     dayCounter: { count: 0, last_check_in: null },
     currentFocus: '',
-    settings: new Map([['lang', LANG]]),
+    settings: new Map([['lang', LANG]].concat(MODE ? [['mode', MODE]] : [], LOOK ? [['theme', LOOK]] : [])),
     tasks: [],
     slots: [],
     overrides: [],

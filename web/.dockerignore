@@ -1,0 +1,7 @@
+node_modules
+.next
+test-results
+*.tsbuildinfo
+# The programs' interfaces are mounted on the server, never built into the image.
+public/embedded
+embedded/sources.json

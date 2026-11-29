@@ -1,17 +1,129 @@
 @import 'tailwindcss';
 @import 'lenis/dist/lenis.css';
 
-/* Design tokens go in an @theme block here once the direction is chosen.
-   Until then the page uses the browser's defaults on purpose. */
+/*
+ * Design tokens. The look the owner asked for on 2026-11-29, in place of the
+ * dark « Espace latent » world: Apple's in light (white, the grey band
+ * #f5f5f7, near-black text), X's in dark (pure black, hairlines), and one
+ * blue, theirs, for what can be clicked. The visitor's system picks which.
+ * Type: Geist, as on his getmanager.app.
+ * `static`: plain CSS reads these, so Tailwind must keep them even when no
+ * utility class uses them.
+ */
+@theme static {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  --color-bg: #ffffff;
+  --color-band: #f5f5f7;
+  --color-fg: #1d1d1f;
+  --color-dim: #6e6e73;
+  --color-line: #d2d2d7;
+  --color-blue: #0066cc;
+  --color-on-blue: #ffffff;
+  --color-screen: #e8e8ed;
+  --color-nav: rgb(255 255 255 / 0.78);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/*
+ * The cut-out (src/site/programs-live.tsx): on the page colour, this ink
+ * blended this way shows what is behind it. Pure white and pure black only.
+ * `--behind-filter`: the particle field behind the name is drawn light on dark;
+ * on a black page the letters must be light, so it is turned over there
+ * (inverted, then its hues turned back: the green stays green).
+ */
+:root {
+  --color-knock: #000000;
+  --knock-blend: screen;
+  --behind-filter: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-knock: #ffffff;
+    --knock-blend: multiply;
+  --behind-filter: invert(1) hue-rotate(180deg);
+    --behind-filter: invert(1) hue-rotate(180deg);
+    --color-bg: #000000;
+    --color-band: #16181c;
+    --color-fg: #e7e9ea;
+    --color-dim: #8b98a5;
+    --color-line: #2f3336;
+    --color-blue: #1d9bf0;
+    --color-on-blue: #ffffff;
+    --color-screen: #0f1114;
+    --color-nav: rgb(0 0 0 / 0.72);
+  }
+}
+
+/* Told to be light (`?theme=light`, see layout.tsx) on a system that is dark. */
+:root[data-theme='light'] {
+  --color-knock: #000000;
+  --knock-blend: screen;
+  --behind-filter: none;
+  --color-bg: #ffffff;
+  --color-band: #f5f5f7;
+  --color-fg: #1d1d1f;
+  --color-dim: #6e6e73;
+  --color-line: #d2d2d7;
+  --color-blue: #0066cc;
+  --color-on-blue: #ffffff;
+  --color-screen: #e8e8ed;
+  --color-nav: rgb(255 255 255 / 0.78);
+  color-scheme: light;
+}
+
+/*
+ * The same dark values when the page is told to be dark whatever the system
+ * says: a visitor whose Dark Reader is on (see the script in layout.tsx).
+ */
+:root[data-theme='dark'] {
+  --color-knock: #ffffff;
+  --knock-blend: multiply;
+  --behind-filter: invert(1) hue-rotate(180deg);
+  --color-bg: #000000;
+  --color-band: #16181c;
+  --color-fg: #e7e9ea;
+  --color-dim: #8b98a5;
+  --color-line: #2f3336;
+  --color-blue: #1d9bf0;
+  --color-on-blue: #ffffff;
+  --color-screen: #0f1114;
+  --color-nav: rgb(0 0 0 / 0.72);
+  color-scheme: dark;
+}
+
+html {
+  color-scheme: light dark;
+  background: var(--color-bg);
+  scrollbar-color: var(--color-line) var(--color-bg);
+  /* For the links of the top bar when Lenis is not running (it turns this off itself). */
+  scroll-behavior: smooth;
+  scroll-padding-top: 3rem;
+}
 
 body {
-  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font: 400 1.0625rem/1.47 var(--font-sans);
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow-x: clip;
 }
 
+::selection {
+  background: var(--color-blue);
+  color: var(--color-on-blue);
+}
+
 :focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--color-blue);
   outline-offset: 3px;
+  border-radius: 4px;
 }
 
 /* ───────────────────────── hanzi stroke order (src/lab/shared/hanzi.tsx) ───────────────────────── */

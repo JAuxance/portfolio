@@ -59,7 +59,7 @@ function filledPixels(canvas: HTMLCanvasElement, step: number): { xs: number[]; 
 }
 
 /** Scatters particles over the filled pixels of `canvas`, fitted into a world-space box. */
-function fromCanvas(
+export function fromCanvas(
   canvas: HTMLCanvasElement,
   count: number,
   box: { width: number; height: number; x: number; y: number },

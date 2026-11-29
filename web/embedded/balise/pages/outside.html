@@ -2,58 +2,39 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!-- Dark Reader stays out: the page has its own colours. -->
+  <meta name="darkreader-lock">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
   <title>Balise</title>
-  <link rel="stylesheet" href="page.css">
+  <link rel="stylesheet" href="site.css">
   <script src="lang.js"></script>
 </head>
 <body>
   <!--
     Shown for an address this Balise cannot display: it runs in a web page and
-    only shows what lives on this site. Three cases, chosen by the address:
-      ?why=framing   TaskFlow, whose server forbids being framed
-      ?to=…&q=…      a search (Balise searches with DuckDuckGo)
-      ?to=…          any other address
+    only shows what lives on this site. The address comes in `?to=`; `?q=` is
+    there when it is a search (Balise searches with DuckDuckGo).
     The sentences were written for this prototype and are the owner's to rewrite.
   -->
-  <main>
-    <!-- TaskFlow. The two headers are what https://taskflow.auxance.dev/ answered on 2026-11-28. -->
-    <section id="framing" hidden>
-      <h1>TaskFlow</h1>
-      <p class="lead" lang="fr">Gestion de projets collaborative : espaces de travail, projets et un flux Kanban. Projet de formation, RNCP niveau 5.</p>
-      <p class="lead" lang="en">Collaborative project management: workspaces, projects and a Kanban workflow. Training project, RNCP level 5.</p>
-      <p lang="fr">TaskFlow refuse d’être affiché à l’intérieur d’une autre page, celle-ci comprise. Ce sont ses en-têtes qui le disent :</p>
-      <p lang="en">TaskFlow refuses to be displayed inside another page, this one included. Its own headers say so:</p>
-      <pre>x-frame-options: DENY
-content-security-policy: frame-ancestors 'none'</pre>
-      <p>
-        <a href="https://taskflow.auxance.dev/" target="_blank" rel="noopener" lang="fr">Ouvrir TaskFlow dans ton navigateur</a>
-        <a href="https://taskflow.auxance.dev/" target="_blank" rel="noopener" lang="en">Open TaskFlow in your browser</a>
-      </p>
-    </section>
-
-    <section id="elsewhere" hidden>
-      <h1 id="name"></h1>
-      <p class="lead" lang="fr">Ce Balise tourne dans une page web : il ne montre que ce qui vit sur ce site.</p>
-      <p class="lead" lang="en">This Balise runs in a web page: it only shows what lives on this site.</p>
-      <p>
-        <a id="go-fr" target="_blank" rel="noopener" lang="fr"></a>
-        <a id="go-en" target="_blank" rel="noopener" lang="en"></a>
-      </p>
-      <p class="quiet" lang="fr">Le vrai Balise ouvre tout le web. Il est fait pour Windows. <a href="https://github.com/JAuxance/balise-releases/releases/latest" target="_blank" rel="noopener">Télécharger Balise</a></p>
-      <p class="quiet" lang="en">The real Balise opens the whole web. It is made for Windows. <a href="https://github.com/JAuxance/balise-releases/releases/latest" target="_blank" rel="noopener">Download Balise</a></p>
-    </section>
+  <main class="note" id="elsewhere" hidden>
+    <h1 id="name"></h1>
+    <p lang="fr">Ce Balise tourne dans une page web : il ne montre que ce qui vit sur ce site. Le vrai ouvre tout le web. Il est fait pour Windows.</p>
+    <p lang="en">This Balise runs in a web page: it only shows what lives on this site. The real one opens the whole web. It is made for Windows.</p>
+    <div class="actions">
+      <a class="pill pill--solid" id="go" target="_blank" rel="noopener">
+        <span lang="fr" data-open-label>Ouvrir dans ton navigateur</span><span lang="en" data-open-label>Open in your browser</span>
+        <span lang="fr" data-search-label hidden>Chercher avec DuckDuckGo</span><span lang="en" data-search-label hidden>Search with DuckDuckGo</span>
+      </a>
+      <a class="pill pill--ghost" href="https://github.com/JAuxance/balise-releases/releases/latest" target="_blank" rel="noopener">
+        <span lang="fr">Télécharger Balise</span><span lang="en">Download Balise</span>
+      </a>
+    </div>
   </main>
 
   <script>
     (() => {
       const params = new URLSearchParams(location.search);
-      if (params.get('why') === 'framing') {
-        document.title = 'TaskFlow';
-        document.getElementById('framing').hidden = false;
-        return;
-      }
       // Only ever a web address: anything else is not turned into a link.
       let target = null;
       try {
@@ -64,17 +45,11 @@ content-security-policy: frame-ancestors 'none'</pre>
       }
       if (!target) return;
       const query = params.get('q');
-      const name = query ? `« ${query} »` : target.host.replace(/^www\./, '');
       document.title = query ?? target.host;
-      document.getElementById('name').textContent = name;
-      for (const [id, text] of [
-        ['go-fr', query ? `Chercher ${name} avec DuckDuckGo` : `Ouvrir ${name} dans ton navigateur`],
-        ['go-en', query ? `Search ${name} with DuckDuckGo` : `Open ${name} in your browser`],
-      ]) {
-        const link = document.getElementById(id);
-        link.href = target.href;
-        link.textContent = text;
-      }
+      document.getElementById('name').textContent = query ? `« ${query} »` : target.host.replace(/^www\./, '');
+      document.getElementById('go').href = target.href;
+      for (const label of document.querySelectorAll('[data-open-label]')) label.hidden = Boolean(query);
+      for (const label of document.querySelectorAll('[data-search-label]')) label.hidden = !query;
       document.getElementById('elsewhere').hidden = false;
     })();
   </script>

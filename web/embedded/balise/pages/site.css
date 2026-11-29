@@ -1,0 +1,155 @@
+/*
+ * The two notes Balise shows when it runs on the site (outside.html,
+ * missing.html). Same look as the site itself: the tokens of
+ * src/app/globals.css and the pills of src/site/home.css, repeated here
+ * because these pages are plain files served from public/embedded/.
+ */
+
+@font-face {
+  font-family: 'Geist Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/geist-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('fonts/geist-mono-latin.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: dark;
+
+  --void: #050507;
+  --star: #ededed;
+  --star-pure: #ffffff;
+  --dim: #7f838c;
+  --rule-strong: #3b3e48;
+  --phosphor: #7cffb2;
+
+  --font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --gutter: clamp(1rem, 3.4vw, 3rem);
+  --fast: 0.16s;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* One language at a time; French when nothing says otherwise. */
+:root:lang(fr) [lang='en'],
+:root:lang(en) [lang='fr'] {
+  display: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background: var(--void);
+  color: var(--star);
+  font: 400 1rem/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--phosphor);
+  color: var(--void);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--star);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.note {
+  display: grid;
+  align-content: center;
+  gap: 1.5rem;
+  min-height: 100vh;
+  padding: var(--gutter);
+}
+
+.note h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(2.5rem, 7vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.note p {
+  max-width: 36rem;
+  color: var(--dim);
+}
+
+.note code {
+  font: 0.875em var(--mono);
+  color: var(--star);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 2.75rem;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color var(--fast) var(--ease-out),
+    border-color var(--fast) var(--ease-out);
+}
+
+.pill--solid {
+  background: var(--star);
+  color: var(--void);
+}
+
+.pill--solid:hover {
+  background: var(--star-pure);
+}
+
+.pill--ghost {
+  border: 1px solid var(--rule-strong);
+}
+
+.pill--ghost:hover {
+  border-color: var(--star);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
